@@ -77,6 +77,10 @@ foomuuri_zone_policy:
             - "nft \"ip protocol 2 accept\""
             - broadcast accept
             - multicast accept
+      - test0z:
+          description: my public rules
+          rules:
+            - accept
       - test1z:
           description: my public rules
           rules:
@@ -158,6 +162,14 @@ foomuuri_templates:
     rules:
       - mqtt
       - secure-mqtt
+
+foomuuri_nat:
+  snat:
+    - saddr 192.168.100.0/24 oifname wan masquerade
+    - saddr 192.168.101.0/24 oifname wan masquerade
+    - saddr 192.168.102.0/24 oifname wan masquerade
+  dnat:
+    - iifname wan udp 55001 dnat to 172.17.19.2:55001
 
 wan_netplan_config_file: /etc/netplan/wan.yaml
 wan_netplan_configuration:

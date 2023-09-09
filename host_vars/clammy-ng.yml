@@ -1,0 +1,453 @@
+---
+
+netplan_enabled: true
+netplan_apply: false
+netplan_packages:
+ - netplan.io
+ - netplan-generator # wondering if this is a debian sid thing
+
+# lets make a data structure for our networks
+foomuuri_networks:
+  wan:
+    interface: wan
+    description: wan
+    zone: wan
+  bond0:
+    interface: bond0
+    description: user subnet
+    zone: user
+    address: "192.168.3.1"
+    netmask: "255.255.255.0"
+    address_summarized: "192.168.3.1/24"
+    dhcp:
+      start: 192.168.3.100
+      end: 192.168.3.200
+  test1:
+    interface: test1
+    description: test network 1
+    zone: test1z
+    address: "192.168.101.1"
+    netmask: "255.255.255.0"
+    address_summarized: "192.168.101.1/24"
+    dhcp:
+      start: 192.168.101.100
+      end: 192.168.101.150
+  server:
+    interface: server
+    description: server Subnet
+    zone: server
+    address: "172.17.20.1"
+    netmask: "255.255.255.0"
+    address_summarized: "172.17.20.1/24"
+    dhcp:
+      start: 172.17.20.100
+      end: 172.17.20.200
+  dmz:
+    interface: dmz
+    description: dmz Subnet
+    zone: dmz
+    address: "172.17.21.1"
+    netmask: "255.255.255.0"
+    address_summarized: "172.17.21.1/24"
+    dhcp:
+      start: 172.17.21.100
+      end: 172.17.21.200
+  iot:
+    interface: iot
+    description: iot Subnet
+    zone: iot
+    address: "172.17.22.1"
+    netmask: "255.255.255.0"
+    address_summarized: "172.17.22.1/24"
+    dhcp:
+      start: 172.17.22.100
+      end: 172.17.22.200
+  intranetot:
+    interface: intranetot
+    description: intranetot Subnet
+    zone: intranetot
+    address: "172.17.25.1"
+    netmask: "255.255.255.0"
+    address_summarized: "172.17.25.1/24"
+    dhcp:
+      start: 172.17.25.100
+      end: 172.17.25.200
+  armbiantest:
+    interface: armbiantest
+    description: armbiantest Subnet
+    zone: armbiantest
+    address: "172.17.27.1"
+    netmask: .275.255.255.0"
+    address_summarized: "172.17.27.1/24"
+    dhcp:
+      start: 172.17.27.100
+      end: 172.17.27.200
+  ospf0:
+    interface: ospf0
+    description: internal routing interface
+    address: "172.17.19.3"
+    address_summarized: "172.17.19.3/29"
+    zone: gateway
+
+
+foomuuri_config_dbus_zone: dmz
+iperf_rule: "tcp 5201"
+
+foomuuri_start_allowed: yes
+
+foomuuri_zone_policy:
+  localhost:
+    to_zone: 
+      - any:
+          description: my any rules
+          rules:
+            - template yolo
+      - gateway:
+          description: must respect ospf
+          rules:
+            - "nft \"ip protocol 89 accept\""
+            - "nft \"ip protocol 2 accept\""
+            - broadcast accept
+            - multicast accept
+  test0z:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - accept
+  test1z:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  user:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  server:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  dmz:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  iot:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  intranetot:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  armbiantest:
+    to_zone:
+      - any:
+          description: yolo
+          rules:
+            - template yolo
+  gateway:
+    to_zone:
+      - any:
+        description: allow gateway full access for now
+        rules:
+          - template yolo
+      - localhost:
+          description: must respect ospf
+          rules:
+            - "nft \"ip protocol 89 accept\""
+            - "nft \"ip protocol 2 accept\""
+            - broadcast accept
+            - multicast accept
+      - wan:
+          description: i want internet
+          rules:
+            - accept
+  wan:
+    to_zone:
+      - any:
+          description: ping iperf ssh
+          rules:
+            - ping
+
+foomuuri_templates:
+  yolo:
+    description: allow everything
+    rules:
+      - dhcp-server
+      - dhcp-client
+      - broadcast accept
+      - multicast accept
+      - accept
+  outgoing_services:
+    description: common outgoing services
+    rules:
+      - dhcp-server
+      - domain
+      - https
+      - ntp
+      - ping
+      - ssh
+  iot_services:
+    description: common outgoing services
+    rules:
+      - mqtt
+      - secure-mqtt
+
+foomuuri_nat:
+  snat:
+    - saddr 192.168.101.0/24 oifname wan masquerade
+    - saddr 192.168.3.0/24 oifname wan masquerade
+    - saddr 172.17.16.0/20 oifname wan masquerade
+  dnat:
+    - iifname wan udp 55001 dnat to 172.17.19.2:55001
+
+wan_netplan_config_file: /etc/netplan/wan.yaml
+wan_netplan_configuration:
+  network:
+    ethernets:
+      wan:
+        dhcp4: yes
+
+lan_netplan_config_file: /etc/netplan/lan.yaml
+lan_netplan_configuration:
+  network:
+    ethernets:
+      lan1:
+        dhcp4: no
+      lan2:
+        dhcp4: no
+    bonds:
+      bond0:
+        dhcp4: no
+        interfaces:
+          - lan1
+          - lan2
+        parameters:
+          mode: 802.3ad
+          lacp-rate: fast
+          mii-monitor-interval: 100
+          transmit-hash-policy: layer2+3
+        addresses:
+          - "{{ foomuuri_networks.bond0.address_summarized }}"
+    vlans:
+      test1:
+        id: 1001
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.test1.address_summarized }}"
+      server:
+        id: 20
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.server.address_summarized }}"
+          - "172.17.20.2/24"
+      dmz:
+        id: 21
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.dmz.address_summarized }}"
+      iot:
+        id: 22
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.iot.address_summarized }}"
+      intranetot:
+        id: 25
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.intranetot.address_summarized }}"
+      armbiantest:
+        id: 1002
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.armbiantest.address_summarized }}"
+      ospf0:
+        id: 100
+        link: bond0
+        addresses:
+          - "{{ foomuuri_networks.ospf0.address_summarized }}"
+
+dnsmasq_resolvconf_nameserver: "127.0.0.1"
+
+dnsmasq_nameservers:
+  - 8.8.4.4
+  - 1.1.1.1
+
+dnsmasq_config: true
+dnsmasq_enable_dhcp: true
+dnsmasq_pri_domain_name: angrybear.com
+
+dnsmasq_dhcp_scopes:
+- interface: "{{ foomuuri_networks.bond0.interface }}"
+  netmask: "{{ foomuuri_networks.bond0.netmask }}"
+  start: "{{ foomuuri_networks.bond0.dhcp.start }}"
+  end: "{{ foomuuri_networks.bond0.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.test1.interface }}"
+  netmask: "{{ foomuuri_networks.test1.netmask }}"
+  start: "{{ foomuuri_networks.test1.dhcp.start }}"
+  end: "{{ foomuuri_networks.test1.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.server.interface }}"
+  netmask: "{{ foomuuri_networks.server.netmask }}"
+  start: "{{ foomuuri_networks.server.dhcp.start }}"
+  end: "{{ foomuuri_networks.server.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.dmz.interface }}"
+  netmask: "{{ foomuuri_networks.dmz.netmask }}"
+  start: "{{ foomuuri_networks.dmz.dhcp.start }}"
+  end: "{{ foomuuri_networks.dmz.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.iot.interface }}"
+  netmask: "{{ foomuuri_networks.iot.netmask }}"
+  start: "{{ foomuuri_networks.iot.dhcp.start }}"
+  end: "{{ foomuuri_networks.iot.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.intranetot.interface }}"
+  netmask: "{{ foomuuri_networks.intranetot.netmask }}"
+  start: "{{ foomuuri_networks.intranetot.dhcp.start }}"
+  end: "{{ foomuuri_networks.intranetot.dhcp.end }}"
+  lease_time: "4h"
+- interface: "{{ foomuuri_networks.armbiantest.interface }}"
+  netmask: "{{ foomuuri_networks.armbiantest.netmask }}"
+  start: "{{ foomuuri_networks.armbiantest.dhcp.start }}"
+  end: "{{ foomuuri_networks.armbiantest.dhcp.end }}"
+  lease_time: "4h"
+
+dnsmasq_dhcp_host_reservations:
+ - name: HDHomeRun
+   address: 192.168.3.197
+   mac_address:
+     - "00:18:DD:05:66:8B"
+   lease_time: 4h
+ - name: p2pbridge-kay
+   address: 192.168.3.141
+   mac_address:
+     - "9c:53:22:c7:5b:50"
+   lease_time: 4h
+ - name: p2pbridge-shed
+   address: 192.168.3.129
+   mac_address:
+     - "9c:53:22:c7:57:fc"
+   lease_time: 4h
+ - name: r69
+   address: 192.168.3.137
+   mac_address:
+     - "12:6e:bc:3e:c7:3b"
+   lease_time: 4h
+ - name: switch1
+   address: 192.168.3.2
+   mac_address:
+     - "d8:0d:17:89:72:a9"
+   lease_time: 4h
+ - name: clammy
+   address: 172.17.21.2
+   mac_address:
+     - "02:07:4a:95:8d:7c"
+   lease_time: 4h
+ - name: AmcrestDogcam
+   address: 172.17.25.115
+   mac_address:
+     - "9c:8e:cd:0:af:34"
+   lease_time: 4h
+ - name: AmcrestOutdoor1
+   address: 172.17.25.105
+   mac_address:
+     - "3c:ef:8c:8c:42:35"
+   lease_time: 4h
+ - name: AmcrestOutdoor2
+   address: 172.17.25.108
+   mac_address:
+     - "3c:ef:8c:8c:41:5d"
+   lease_time: 4h
+ - name: yi-hack
+   address: 172.17.25.99
+   mac_address:
+     - "b0:d5:9d:96:29:b1"
+   lease_time: 4h
+ - name: armdocker-1
+   address: 172.17.20.163
+   mac_address:
+     - "02:81:1f:10:1a:c3"
+   lease_time: 4h
+ - name: armdocker-2
+   address: 172.17.20.161
+   mac_address:
+     - "02:81:ac:0c:7d:b0"
+   lease_time: 4h
+ - name: armdocker-3
+   address: 172.17.20.162
+   mac_address:
+     - "02:81:9f:ea:fe:02"
+   lease_time: 4h
+ - name: hashiworker-1
+   address: 172.17.20.169
+   mac_address:
+     - "02:11:32:23:aa:8f"
+   lease_time: 4h
+
+frr_use_upstream_repo_debian: false
+frr_apt_version: frr-stable
+frr_apt_repository: "deb https://deb.frrouting.org/frr bookworm {{ frr_apt_version }}"
+frr_apt_always_install_latest: true
+
+dynamic_routing: true
+
+frr_router_id: 172.17.19.3
+#frr_version: 7.5.1
+frr_daemons:
+  bfdd: false
+  bgpd: false
+  isisd: false
+  ldpd: false
+  nhrpd: false
+  ospf6d: false
+  ospfd: true
+  pimd: false
+  ripd: false
+  ripngd: false
+  zebra: true
+frr_ospf:
+  redistribute:
+    - static
+    - kernel
+    - connected
+  areas:
+    0:
+      networks:
+        - 172.17.19.0/29
+        #    2:
+        #      networks:
+        #        - 10.252.0.0/16
+        #        - 10.99.99.12/30
+  passive_interfaces:
+    - wan
+#frr_static:
+#  10.252.0.0/16:
+#    10.252.2.1
+log_adjacency_changes: true
+## im pretty sure that this is indented wrong
+passive_interfaces: # A list of interfaces to set passive
+  - wan
+redistribute: # A list of protocols to redistribute
+  - bgp
+  - connected
+  - kernel
+  - ospf
+  - static
+distribute_list:
+  - name: 10
+    dir: out
+    protocol: connected
