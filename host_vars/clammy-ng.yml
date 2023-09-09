@@ -281,6 +281,9 @@ lan_netplan_configuration:
 
 dnsmasq_resolvconf_nameserver: "127.0.0.1"
 
+dnsmasq_do_not_listen_on_interfaces:
+  - wan
+
 dnsmasq_nameservers:
   - 8.8.4.4
   - 1.1.1.1
@@ -290,113 +293,140 @@ dnsmasq_enable_dhcp: true
 dnsmasq_pri_domain_name: angrybear.com
 
 dnsmasq_dhcp_scopes:
-- interface: "{{ foomuuri_networks.bond0.interface }}"
-  netmask: "{{ foomuuri_networks.bond0.netmask }}"
-  start: "{{ foomuuri_networks.bond0.dhcp.start }}"
-  end: "{{ foomuuri_networks.bond0.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.test1.interface }}"
-  netmask: "{{ foomuuri_networks.test1.netmask }}"
-  start: "{{ foomuuri_networks.test1.dhcp.start }}"
-  end: "{{ foomuuri_networks.test1.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.server.interface }}"
-  netmask: "{{ foomuuri_networks.server.netmask }}"
-  start: "{{ foomuuri_networks.server.dhcp.start }}"
-  end: "{{ foomuuri_networks.server.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.dmz.interface }}"
-  netmask: "{{ foomuuri_networks.dmz.netmask }}"
-  start: "{{ foomuuri_networks.dmz.dhcp.start }}"
-  end: "{{ foomuuri_networks.dmz.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.iot.interface }}"
-  netmask: "{{ foomuuri_networks.iot.netmask }}"
-  start: "{{ foomuuri_networks.iot.dhcp.start }}"
-  end: "{{ foomuuri_networks.iot.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.intranetot.interface }}"
-  netmask: "{{ foomuuri_networks.intranetot.netmask }}"
-  start: "{{ foomuuri_networks.intranetot.dhcp.start }}"
-  end: "{{ foomuuri_networks.intranetot.dhcp.end }}"
-  lease_time: "4h"
-- interface: "{{ foomuuri_networks.armbiantest.interface }}"
-  netmask: "{{ foomuuri_networks.armbiantest.netmask }}"
-  start: "{{ foomuuri_networks.armbiantest.dhcp.start }}"
-  end: "{{ foomuuri_networks.armbiantest.dhcp.end }}"
-  lease_time: "4h"
+  - interface: "{{ foomuuri_networks.bond0.interface }}"
+    netmask: "{{ foomuuri_networks.bond0.netmask }}"
+    start: "{{ foomuuri_networks.bond0.dhcp.start }}"
+    end: "{{ foomuuri_networks.bond0.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.test1.interface }}"
+    netmask: "{{ foomuuri_networks.test1.netmask }}"
+    start: "{{ foomuuri_networks.test1.dhcp.start }}"
+    end: "{{ foomuuri_networks.test1.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.server.interface }}"
+    netmask: "{{ foomuuri_networks.server.netmask }}"
+    start: "{{ foomuuri_networks.server.dhcp.start }}"
+    end: "{{ foomuuri_networks.server.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.dmz.interface }}"
+    netmask: "{{ foomuuri_networks.dmz.netmask }}"
+    start: "{{ foomuuri_networks.dmz.dhcp.start }}"
+    end: "{{ foomuuri_networks.dmz.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.iot.interface }}"
+    netmask: "{{ foomuuri_networks.iot.netmask }}"
+    start: "{{ foomuuri_networks.iot.dhcp.start }}"
+    end: "{{ foomuuri_networks.iot.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.intranetot.interface }}"
+    netmask: "{{ foomuuri_networks.intranetot.netmask }}"
+    start: "{{ foomuuri_networks.intranetot.dhcp.start }}"
+    end: "{{ foomuuri_networks.intranetot.dhcp.end }}"
+    lease_time: "4h"
+  - interface: "{{ foomuuri_networks.armbiantest.interface }}"
+    netmask: "{{ foomuuri_networks.armbiantest.netmask }}"
+    start: "{{ foomuuri_networks.armbiantest.dhcp.start }}"
+    end: "{{ foomuuri_networks.armbiantest.dhcp.end }}"
+    lease_time: "4h"
 
 dnsmasq_dhcp_host_reservations:
- - name: HDHomeRun
-   address: 192.168.3.197
-   mac_address:
-     - "00:18:DD:05:66:8B"
-   lease_time: 4h
- - name: p2pbridge-kay
-   address: 192.168.3.141
-   mac_address:
-     - "9c:53:22:c7:5b:50"
-   lease_time: 4h
- - name: p2pbridge-shed
-   address: 192.168.3.129
-   mac_address:
-     - "9c:53:22:c7:57:fc"
-   lease_time: 4h
- - name: r69
-   address: 192.168.3.137
-   mac_address:
-     - "12:6e:bc:3e:c7:3b"
-   lease_time: 4h
- - name: switch1
-   address: 192.168.3.2
-   mac_address:
-     - "d8:0d:17:89:72:a9"
-   lease_time: 4h
- - name: clammy
-   address: 172.17.21.2
-   mac_address:
-     - "02:07:4a:95:8d:7c"
-   lease_time: 4h
- - name: AmcrestDogcam
-   address: 172.17.25.115
-   mac_address:
-     - "9c:8e:cd:0:af:34"
-   lease_time: 4h
- - name: AmcrestOutdoor1
-   address: 172.17.25.105
-   mac_address:
-     - "3c:ef:8c:8c:42:35"
-   lease_time: 4h
- - name: AmcrestOutdoor2
-   address: 172.17.25.108
-   mac_address:
-     - "3c:ef:8c:8c:41:5d"
-   lease_time: 4h
- - name: yi-hack
-   address: 172.17.25.99
-   mac_address:
-     - "b0:d5:9d:96:29:b1"
-   lease_time: 4h
- - name: armdocker-1
-   address: 172.17.20.163
-   mac_address:
-     - "02:81:1f:10:1a:c3"
-   lease_time: 4h
- - name: armdocker-2
-   address: 172.17.20.161
-   mac_address:
-     - "02:81:ac:0c:7d:b0"
-   lease_time: 4h
- - name: armdocker-3
-   address: 172.17.20.162
-   mac_address:
-     - "02:81:9f:ea:fe:02"
-   lease_time: 4h
- - name: hashiworker-1
-   address: 172.17.20.169
-   mac_address:
-     - "02:11:32:23:aa:8f"
-   lease_time: 4h
+  - name: HDHomeRun
+    address: 192.168.3.197
+    mac_address:
+      - "00:18:DD:05:66:8B"
+    lease_time: 4h
+  - name: p2pbridge-kay
+    address: 192.168.3.141
+    mac_address:
+      - "9c:53:22:c7:5b:50"
+    lease_time: 4h
+  - name: p2pbridge-shed
+    address: 192.168.3.129
+    mac_address:
+      - "9c:53:22:c7:57:fc"
+    lease_time: 4h
+  - name: r69
+    address: 192.168.3.137
+    mac_address:
+      - "12:6e:bc:3e:c7:3b"
+    lease_time: 4h
+  - name: switch1
+    address: 192.168.3.2
+    mac_address:
+      - "d8:0d:17:89:72:a9"
+    lease_time: 4h
+  - name: clammy
+    address: 172.17.21.2
+    mac_address:
+      - "02:07:4a:95:8d:7c"
+    lease_time: 4h
+  - name: AmcrestDogcam
+    address: 172.17.25.115
+    mac_address:
+      - "9c:8e:cd:0:af:34"
+    lease_time: 4h
+  - name: AmcrestOutdoor1
+    address: 172.17.25.105
+    mac_address:
+      - "3c:ef:8c:8c:42:35"
+    lease_time: 4h
+  - name: AmcrestOutdoor2
+    address: 172.17.25.108
+    mac_address:
+      - "3c:ef:8c:8c:41:5d"
+    lease_time: 4h
+  - name: yi-hack
+    address: 172.17.25.99
+    mac_address:
+      - "b0:d5:9d:96:29:b1"
+    lease_time: 4h
+  - name: armdocker-1
+    address: 172.17.20.163
+    mac_address:
+      - "02:81:1f:10:1a:c3"
+    lease_time: 4h
+  - name: armdocker-2
+    address: 172.17.20.161
+    mac_address:
+      - "02:81:ac:0c:7d:b0"
+    lease_time: 4h
+  - name: armdocker-3
+    address: 172.17.20.162
+    mac_address:
+      - "02:81:9f:ea:fe:02"
+    lease_time: 4h
+  - name: hashiworker-1
+    address: 172.17.20.169
+    mac_address:
+      - "02:11:32:23:aa:8f"
+    lease_time: 4h
+
+dnsmasq_static_addresses:
+  - name: apc.angrybear.com
+    address: 192.168.3.5
+  - name: diskstation.angrybear.com
+    address: 192.168.3.142
+  - name: diskstation.server.angrybear.com
+    address: 172.17.20.10
+  - name: haproxy.angrybear.com
+    address: 172.17.20.2
+  - name: printer.angrybear.com
+    address: 192.168.3.22
+  - name: puesta-del-server.jjj.angrybear.com
+    address: 10.98.97.2
+  - name: scarif.friendnet.angrybear.com
+    address: 10.98.29.1
+  - name: switch1.angrybear.com
+    address: 192.168.3.2
+  - name: switch2.angrybear.com
+    address: 192.168.3.4
+  - name: switch3.angrybear.com
+    address: 192.168.3.6
+  - name: switch4.angrybear.com
+    address: 192.168.3.7
+  - name: switch5.angrybear.com
+    address: 192.168.3.8
+
 
 frr_use_upstream_repo_debian: false
 frr_apt_version: frr-stable
