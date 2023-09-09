@@ -77,7 +77,7 @@ foomuuri_networks:
     description: armbiantest Subnet
     zone: armbiantest
     address: "172.17.27.1"
-    netmask: .275.255.255.0"
+    netmask: "255.255.255.0"
     address_summarized: "172.17.27.1/24"
     dhcp:
       start: 172.17.27.100
@@ -109,12 +109,6 @@ foomuuri_zone_policy:
             - "nft \"ip protocol 2 accept\""
             - broadcast accept
             - multicast accept
-  test0z:
-    to_zone:
-      - any:
-          description: yolo
-          rules:
-            - accept
   test1z:
     to_zone:
       - any:
@@ -160,9 +154,9 @@ foomuuri_zone_policy:
   gateway:
     to_zone:
       - any:
-        description: allow gateway full access for now
-        rules:
-          - template yolo
+          description: allow gateway full access for now
+          rules:
+            - template yolo
       - localhost:
           description: must respect ospf
           rules:
@@ -183,7 +177,7 @@ foomuuri_zone_policy:
 
 foomuuri_templates:
   yolo:
-    description: allow everything
+    description: common outgoing services
     rules:
       - dhcp-server
       - dhcp-client
@@ -426,6 +420,12 @@ dnsmasq_static_addresses:
     address: 192.168.3.7
   - name: switch5.angrybear.com
     address: 192.168.3.8
+  - name: mqtt.angrybear.com
+    address: 172.17.20.200
+  - name: homeassistant.angrybear.com
+    address: 172.17.20.2
+  - name: www.lane-fu.com
+    address: 172.17.20.2
 
 
 frr_use_upstream_repo_debian: false
