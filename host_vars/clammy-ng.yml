@@ -282,6 +282,18 @@ dnsmasq_nameservers:
   - 8.8.4.4
   - 1.1.1.1
 
+dnsmasq_conditional_forwarders:
+  - domain: compound.angrybear.com
+    address: 1.1.1.1
+  - domain: backtrackpandemic.angrybear.com
+    address: 1.1.1.1
+  - domain: consul.angrybear.com
+    address: "172.17.20.162#8600"
+  - domain: service.consul.angrybear.com
+    address: "172.17.20.162#8600"
+  - domain: home.samdoran.com
+    address: 10.99.99.13
+
 dnsmasq_config: true
 dnsmasq_enable_dhcp: true
 dnsmasq_pri_domain_name: angrybear.com
