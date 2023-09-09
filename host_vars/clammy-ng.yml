@@ -85,8 +85,8 @@ foomuuri_networks:
   ospf0:
     interface: ospf0
     description: internal routing interface
-    address: "172.17.19.3"
-    address_summarized: "172.17.19.3/29"
+    address: "172.17.19.1"
+    address_summarized: "172.17.19.1/29"
     zone: gateway
 
 
@@ -205,6 +205,7 @@ foomuuri_nat:
     - saddr 192.168.3.0/24 oifname wan masquerade
     - saddr 172.17.16.0/20 oifname wan masquerade
   dnat:
+    - iifname wan udp 55001 dnat to 172.17.19.2:55001
     - iifname wan udp 55001 dnat to 172.17.19.2:55001
 
 wan_netplan_config_file: /etc/netplan/wan.yaml
@@ -438,6 +439,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.2
   - name: www.lane-fu.com
     address: 172.17.20.2
+  - name: clammy-ng.angrybear.com
+    address: 192.168.101.1
 
 
 frr_use_upstream_repo_debian: false
@@ -447,7 +450,7 @@ frr_apt_always_install_latest: true
 
 dynamic_routing: true
 
-frr_router_id: 172.17.19.3
+frr_router_id: 172.17.19.1
 #frr_version: 7.5.1
 frr_daemons:
   bfdd: false
