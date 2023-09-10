@@ -142,6 +142,9 @@ foomuuri_zone_policy:
             - ntp
             - domain
             - dhcp-client
+            - dhcp-server
+            - broadcast
+            - multicast
       - user:
           description: iot sstuff
           rules:
@@ -164,6 +167,9 @@ foomuuri_zone_policy:
             - ntp
             - domain
             - dhcp-client
+            - dhcp-server
+            - broadcast
+            - multicast
       - user:
           description: iot sstuff
           rules:
@@ -452,6 +458,10 @@ dnsmasq_dhcp_host_reservations:
     address: 172.17.25.99
     mac_address:
       - "b0:d5:9d:96:29:b1"
+  - name: kitchen-counter-light
+    address: 172.17.22.157
+    mac_address:
+      - "c4:4f:33:ae:6a:a4"
     lease_time: 4h
   - name: armdocker-1
     address: 172.17.20.163
