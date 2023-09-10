@@ -136,15 +136,46 @@ foomuuri_zone_policy:
   iot:
     to_zone:
       - any:
-          description: yolo
+          description: ping ntp
+          rules:
+            - ping
+            - ntp
+            - domain
+            - dhcp-client
+      - user:
+          description: iot sstuff
+          rules:
+            - template iot_services
+      - server:
+          description: iot sstuff
+          rules:
+            - template iot_services
+            - 
+      - wan:
+          description: interwebs
           rules:
             - template yolo
   intranetot:
     to_zone:
       - any:
-          description: yolo
+          description: ping ntp
           rules:
-            - template yolo
+            - ping
+            - ntp
+            - domain
+            - dhcp-client
+      - user:
+          description: iot sstuff
+          rules:
+            - template iot_services
+      - server:
+          description: iot sstuff
+          rules:
+            - template iot_services
+      - wan:
+          description: interwebs
+          rules:
+            - reject log
   armbiantest:
     to_zone:
       - any:
@@ -220,8 +251,13 @@ foomuuri_templates:
   iot_services:
     description: common outgoing services
     rules:
+      - domain
       - mqtt
       - secure-mqtt
+      - http
+      - https
+      - syslog
+      - reject log
 
 foomuuri_nat:
   snat:
