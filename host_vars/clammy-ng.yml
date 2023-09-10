@@ -178,10 +178,26 @@ foomuuri_zone_policy:
           description: permit wg forwards
           rules:
             - wg_lanecloud
+            - wg_wg0
+            - wg_friendnet
+      - user:
+          description: permit plex forwarding to synology
+          rules:
+            - plex daddr 192.168.3.142 accept
+            - syncthing daddr 192.168.3.142 accept
+      - localhost:
+          description: permit haproxy port forwards
+          rules:
+            - http daddr 172.17.20.2 accept
+            - https daddr 172.17.20.2 accept
 
 foomuuri_macros:
   - "iperf3 tcp 5201"
   - "wg_lanecloud udp 55001"
+  - "wg_wg0 udp 54613"
+  - "wg_friendnet udp 53701"
+  - "plex tcp 32400"
+  - "syncthing tcp 22000"
 
 foomuuri_templates:
   yolo:
@@ -214,6 +230,11 @@ foomuuri_nat:
     - saddr 172.17.16.0/20 oifname wan masquerade
   dnat:
     - iifname wan wg_lanecloud dnat to 172.17.19.2
+    - iifname wan wg_wg0 dnat to 172.17.19.2
+    - iifname wan wg_friendnet dnat to 172.17.19.2
+    - iifname wan https dnat to 172.17.20.2
+    - iifname wan plex dnat to 192.168.3.142
+    - iifname wan syncthing dnat to 192.168.3.142
 
 wan_netplan_config_file: /etc/netplan/wan.yaml
 wan_netplan_configuration:
@@ -447,6 +468,8 @@ dnsmasq_static_addresses:
   - name: homeassistant.angrybear.com
     address: 172.17.20.2
   - name: www.lane-fu.com
+    address: 172.17.20.2
+  - name: m3.lane-fu.com
     address: 172.17.20.2
   - name: clammy-ng.angrybear.com
     address: 192.168.101.1
