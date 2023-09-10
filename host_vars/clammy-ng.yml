@@ -167,6 +167,7 @@ foomuuri_zone_policy:
       - user:
           description: iot sstuff
           rules:
+            - daddr 192.168.3.142 accept
             - template iot_services
       - server:
           description: iot sstuff
@@ -257,6 +258,7 @@ foomuuri_templates:
       - http
       - https
       - syslog
+      - nfs
       - reject log
 
 foomuuri_nat:
