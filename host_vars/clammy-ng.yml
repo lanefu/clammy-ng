@@ -88,7 +88,20 @@ foomuuri_networks:
     address: "172.17.19.1"
     address_summarized: "172.17.19.1/29"
     zone: gateway
-
+  lanecloud0:
+    interface: lanecloud0
+    description: my lanecloud mesh
+    address: "10.128.32.7"
+    address_summarized: "10.128.32.7/32"
+    zone: gateway
+  friendnet0:
+    interface: friendnet0
+    description: friendnet
+    zone: gateway
+  wg0:
+    interface: wg0
+    description: sam
+    zone: gateway
 
 foomuuri_config_dbus_zone: dmz
 iperf_rule: "tcp 5201"
@@ -273,9 +286,9 @@ foomuuri_nat:
     - saddr 192.168.3.0/24 oifname wan masquerade
     - saddr 172.17.16.0/20 oifname wan masquerade
   dnat:
-    - iifname wan wg_lanecloud dnat to 172.17.19.2
+    #    - iifname wan wg_lanecloud dnat to 172.17.19.2
     - iifname wan wg_wg0 dnat to 172.17.19.2
-    - iifname wan wg_friendnet dnat to 172.17.19.2
+    # - iifname wan wg_friendnet dnat to 172.17.19.2
     - iifname wan https dnat to 172.17.20.2
     - iifname wan plex dnat to 192.168.3.142
     - iifname wan syncthing dnat to 192.168.3.142
@@ -345,6 +358,38 @@ lan_netplan_configuration:
         link: bond0
         addresses:
           - "{{ foomuuri_networks.ospf0.address_summarized }}"
+wireguard_secrets:
+  lanecloud0:
+    private_key: "XXX"
+
+wireguard_netplan_config_file: /etc/netplan/wireguard.yaml
+wireguard_netplan_configuration:
+  network:
+    tunnels:
+      lanecloud0:
+        mode: wireguard
+        key: "{{ wireguard_secrets.lanecloud0.private_key}}"
+        port: 55001
+        peers:
+            #royalldragon01
+          - keys: 
+              public: 53zHt91Vn3GeVUjw8bG0LTtGPLBZ+B3tNBoiYFrzTBk=
+            allowed-ips: ['10.128.32.3/32']
+            keepalive: 30
+            endpoint: 206.82.251.195:55001
+            #royalldragon02
+          - keys: 
+              public: o5DP0ugmFlocj016bQgbgxE8dVd4+NXPgjuqhGrzQi4=
+            allowed-ips: ['10.128.32.8/32']
+            keepalive: 30
+            endpoint: 206.82.251.196:55001
+            #plus2e
+          - keys: 
+              public: 7LKqULdfh/qPX/FxnL4CMETeT+PcbSB7Q+6L4yEQGWU=
+            allowed-ips: ['10.128.32.1/32']
+            keepalive: 30
+            endpoint: 206.82.251.131:55001
+
 
 dnsmasq_resolvconf_nameserver: "127.0.0.1"
 
