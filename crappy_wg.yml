@@ -1,0 +1,40 @@
+- hosts: 
+  - example_routers
+ 
+  vars:
+    example_var: "test"
+  tasks:
+    - name: load wireguard secrets
+      include_vars: wg_secrets.yml
+      tags:
+        - wireguard
+        - wg
+
+    - name: render wireguard configs
+      template:
+        src: "wg_{{ item }}.conf.j2"
+        dest: "/etc/wireguard/{{ item }}.conf"
+        mode: '0600'
+        owner: root
+      vars:
+        wg_private_key: "{{ wg_secrets[item].private_key }}"
+      register: wg_results
+      loop:
+        - wg0
+        - friendnet0
+        - lanecloud0
+      tags:
+        - wireguard
+        - wg
+      notify:
+        - "restart wg"
+
+  handlers:
+    - name: "restart wg"
+      systemd_service:
+        name: "wg-quick@{{ item.item }}"
+        state: restarted
+        enabled: yes
+      loop:  "{{ wg_results.results }}"
+      when: item is changed
+      

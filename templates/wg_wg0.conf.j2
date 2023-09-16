@@ -1,0 +1,14 @@
+[Interface]
+Address = 10.99.99.14/32
+ListenPort = 54613
+PrivateKey = {{ wg_private_key }}
+
+[Peer]
+PublicKey = RniDwA+2LVv2UEl+W9ReCHmRYPkX6bvT/4nNeJtcIko=
+AllowedIPs = 10.99.99.13/32,10.11.0.0/22,10.99.99.20/30
+Endpoint = backtrackpandemic.angrybear.com:51821
+PersistentKeepalive = 25
+
+#[Peer]
+#PublicKey = Wh1ZDICW5uBfaPAjRgiWVWJawXu7h4zNNuR7byjQkVg=
+#AllowedIps = 10.98.20.101/32
