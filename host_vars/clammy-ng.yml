@@ -566,6 +566,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.2
   - name: clammy-ng.angrybear.com
     address: 192.168.101.1
+  - name: p2pbridge-shed.angrybear.com
+    address: 192.168.3.129
 
 
 frr_use_upstream_repo_debian: false
