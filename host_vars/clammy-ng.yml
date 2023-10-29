@@ -199,6 +199,17 @@ foomuuri_zone_policy:
   armbiantest:
     to_zone:
       - any:
+          description: ping ntp
+          rules:
+            - ping
+            - ntp
+            - domain
+            - dhcp-client
+            - dhcp-server
+            - broadcast accept
+            - multicast accept
+            - iperf3
+      - wan:
           description: yolo
           rules:
             - template yolo
@@ -349,7 +360,7 @@ lan_netplan_configuration:
         addresses:
           - "{{ foomuuri_networks.intranetot.address_summarized }}"
       armbiantest:
-        id: 1002
+        id: 27
         link: bond0
         addresses:
           - "{{ foomuuri_networks.armbiantest.address_summarized }}"
@@ -498,6 +509,11 @@ dnsmasq_dhcp_host_reservations:
     address: 172.17.25.108
     mac_address:
       - "3c:ef:8c:8c:41:5d"
+    lease_time: 4h
+  - name: AmcrestFrontDoor
+    address: 172.17.22.141
+    mac_address:
+      - "9c:8e:cd:2c:40:9d"
     lease_time: 4h
   - name: yi-hack
     address: 172.17.25.99
