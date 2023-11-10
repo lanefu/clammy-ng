@@ -427,6 +427,19 @@ dnsmasq_config: true
 dnsmasq_enable_dhcp: true
 dnsmasq_pri_domain_name: angrybear.com
 
+dnsmasq_custom_domains:
+  - domain: "test.{{ dnsmasq_pri_domain_name }}"
+    network:
+      - "{{ foomuuri_networks.armbiantest.address_summarized }}"
+
+dnsmasq_dhcp_options:
+  - option: ntp-server
+    value:
+      - 216.66.48.42
+      - 23.141.40.123
+      - 108.61.73.244
+      - 44.4.53.2
+
 dnsmasq_dhcp_scopes:
   - interface: "{{ foomuuri_networks.bond0.interface }}"
     netmask: "{{ foomuuri_networks.bond0.netmask }}"
