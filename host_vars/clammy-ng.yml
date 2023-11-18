@@ -300,6 +300,7 @@ foomuuri_nat:
     #    - iifname wan wg_lanecloud dnat to 172.17.19.2
     - iifname wan wg_wg0 dnat to 172.17.19.2
     # - iifname wan wg_friendnet dnat to 172.17.19.2
+    - iifname wan http dnat to 172.17.20.2
     - iifname wan https dnat to 172.17.20.2
     - iifname wan plex dnat to 192.168.3.142
     - iifname wan syncthing dnat to 192.168.3.142
