@@ -330,7 +330,7 @@ lan_netplan_configuration:
           mode: 802.3ad
           lacp-rate: fast
           mii-monitor-interval: 100
-          transmit-hash-policy: layer2+3
+          transmit-hash-policy: layer2
         addresses:
           - "{{ foomuuri_networks.bond0.address_summarized }}"
     vlans:
@@ -589,6 +589,8 @@ dnsmasq_static_addresses:
   - name: registry.angrybear.com
     address: 172.17.20.2
   - name: homeassistant.angrybear.com
+    address: 172.17.20.2
+  - name: esphome.angrybear.com
     address: 172.17.20.2
   - name: www.lane-fu.com
     address: 172.17.20.2
