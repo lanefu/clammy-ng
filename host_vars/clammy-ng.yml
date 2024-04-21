@@ -128,6 +128,11 @@ foomuuri_zone_policy:
           description: yolo
           rules:
             - template yolo
+      - localhost:
+          description: permit haproxy port forwards
+          rules:
+            - http daddr 172.17.20.2 accept
+            - https daddr 172.17.20.2 accept
   user:
     to_zone:
       - any:
@@ -213,6 +218,11 @@ foomuuri_zone_policy:
           description: yolo
           rules:
             - template yolo
+      - localhost:
+          description: permit haproxy port forwards
+          rules:
+            - http daddr 172.17.20.2 accept
+            - https daddr 172.17.20.2 accept
   gateway:
     to_zone:
       - any:
@@ -446,11 +456,6 @@ dnsmasq_dhcp_scopes:
     netmask: "{{ foomuuri_networks.bond0.netmask }}"
     start: "{{ foomuuri_networks.bond0.dhcp.start }}"
     end: "{{ foomuuri_networks.bond0.dhcp.end }}"
-    lease_time: "4h"
-  - interface: "{{ foomuuri_networks.test1.interface }}"
-    netmask: "{{ foomuuri_networks.test1.netmask }}"
-    start: "{{ foomuuri_networks.test1.dhcp.start }}"
-    end: "{{ foomuuri_networks.test1.dhcp.end }}"
     lease_time: "4h"
   - interface: "{{ foomuuri_networks.server.interface }}"
     netmask: "{{ foomuuri_networks.server.netmask }}"
