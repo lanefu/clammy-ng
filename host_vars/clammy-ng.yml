@@ -419,8 +419,10 @@ dnsmasq_do_not_listen_on_interfaces:
   - wan
 
 dnsmasq_nameservers:
-  - 8.8.4.4
-  - 1.1.1.1
+  - 1.1.1.2
+  - 1.0.0.2
+
+dnsmasq_cache_size: 50
 
 dnsmasq_conditional_forwarders:
   - domain: compound.angrybear.com
@@ -597,14 +599,18 @@ dnsmasq_static_addresses:
     address: 172.17.20.2
   - name: esphome.angrybear.com
     address: 172.17.20.2
-  - name: www.lane-fu.com
-    address: 172.17.20.2
-  - name: m3.lane-fu.com
-    address: 172.17.20.2
   - name: clammy-ng.angrybear.com
     address: 192.168.101.1
   - name: p2pbridge-shed.angrybear.com
     address: 192.168.3.129
+  - name: www.lane-fu.com
+    address: 172.17.20.2
+  - name: m3.lane-fu.com
+    address: 172.17.20.2
+  - name: armbian.lane-fu.com
+    address: 172.17.20.2
+  - name: docs.lane-fu.com
+    address: 172.17.20.2
 
 
 frr_use_upstream_repo_debian: false
