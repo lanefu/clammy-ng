@@ -612,7 +612,7 @@ dnsmasq_static_addresses:
   - name: docs.lane-fu.com
     address: 172.17.20.2
   - name: .ktest.angrybear.com
-    address: 172.17.20.41
+    address: 172.17.20.42
 
 
 frr_use_upstream_repo_debian: false
