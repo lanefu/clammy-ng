@@ -1,10 +1,9 @@
 ---
-
 netplan_enabled: true
 netplan_apply: false
 netplan_packages:
- - netplan.io
- - netplan-generator # wondering if this is a debian sid thing
+  - netplan.io
+  - netplan-generator # wondering if this is a debian sid thing
 
 # lets make a data structure for our networks
 foomuuri_networks:
@@ -110,7 +109,7 @@ foomuuri_start_allowed: yes
 
 foomuuri_zone_policy:
   localhost:
-    to_zone: 
+    to_zone:
       - any:
           description: my any rules
           rules:
@@ -118,8 +117,8 @@ foomuuri_zone_policy:
       - gateway:
           description: must respect ospf
           rules:
-            - "nft \"ip protocol 89 accept\""
-            - "nft \"ip protocol 2 accept\""
+            - 'nft "ip protocol 89 accept"'
+            - 'nft "ip protocol 2 accept"'
             - broadcast accept
             - multicast accept
   test1z:
@@ -171,7 +170,7 @@ foomuuri_zone_policy:
           description: iot sstuff
           rules:
             - template iot_services
-            - 
+            -
       - wan:
           description: interwebs
           rules:
@@ -232,8 +231,8 @@ foomuuri_zone_policy:
       - localhost:
           description: must respect ospf
           rules:
-            - "nft \"ip protocol 89 accept\""
-            - "nft \"ip protocol 2 accept\""
+            - 'nft "ip protocol 89 accept"'
+            - 'nft "ip protocol 2 accept"'
             - broadcast accept
             - multicast accept
       - wan:
@@ -257,6 +256,11 @@ foomuuri_zone_policy:
           rules:
             - plex daddr 192.168.3.142 accept
             - syncthing daddr 192.168.3.142 accept
+      - server:
+          description: permit port forwarding to k8s junk
+          rules:
+            - http daddr 172.17.20.30 accept
+            - https daddr 172.17.20.30 accept
       - localhost:
           description: permit haproxy port forwards
           rules:
@@ -393,25 +397,24 @@ wireguard_netplan_configuration:
         key: "{{ wireguard_secrets.lanecloud0.private_key}}"
         port: 55001
         peers:
-            #royalldragon01
-          - keys: 
+          #royalldragon01
+          - keys:
               public: 53zHt91Vn3GeVUjw8bG0LTtGPLBZ+B3tNBoiYFrzTBk=
-            allowed-ips: ['10.128.32.3/32']
+            allowed-ips: ["10.128.32.3/32"]
             keepalive: 30
             endpoint: 206.82.251.195:55001
             #royalldragon02
-          - keys: 
+          - keys:
               public: o5DP0ugmFlocj016bQgbgxE8dVd4+NXPgjuqhGrzQi4=
-            allowed-ips: ['10.128.32.8/32']
+            allowed-ips: ["10.128.32.8/32"]
             keepalive: 30
             endpoint: 206.82.251.196:55001
             #plus2e
-          - keys: 
+          - keys:
               public: 7LKqULdfh/qPX/FxnL4CMETeT+PcbSB7Q+6L4yEQGWU=
-            allowed-ips: ['10.128.32.1/32']
+            allowed-ips: ["10.128.32.1/32"]
             keepalive: 30
             endpoint: 206.82.251.131:55001
-
 
 dnsmasq_resolvconf_nameserver: "127.0.0.1"
 
@@ -565,6 +568,11 @@ dnsmasq_dhcp_host_reservations:
     mac_address:
       - "02:11:32:23:aa:8f"
     lease_time: 4h
+  - name: monocluster
+    address: 172.17.20.30
+    mac_address:
+      - "02:11:32:20:6f:58"
+    lease_time: 4h
 
 dnsmasq_static_addresses:
   - name: apc.angrybear.com
@@ -613,7 +621,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.2
   - name: .ktest.angrybear.com
     address: 172.17.20.42
-
+  - name: .mtest.lane-fu.com
+    address: 172.17.20.30
 
 frr_use_upstream_repo_debian: false
 frr_apt_version: frr-stable
