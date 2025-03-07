@@ -175,6 +175,11 @@ foomuuri_zone_policy:
           description: interwebs
           rules:
             - template yolo
+      - localhost:
+          description: permit haproxy port forwards
+          rules:
+            - http daddr 172.17.20.2 accept
+            - https daddr 172.17.20.2 accept
   intranetot:
     to_zone:
       - any:
@@ -199,7 +204,13 @@ foomuuri_zone_policy:
       - wan:
           description: interwebs
           rules:
+            - daddr 5.161.42.34 accept
             - reject log
+      - localhost:
+          description: permit haproxy port forwards
+          rules:
+            - http daddr 172.17.20.2 accept
+            - https daddr 172.17.20.2 accept
   armbiantest:
     to_zone:
       - any:
