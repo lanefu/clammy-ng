@@ -582,7 +582,8 @@ dnsmasq_dhcp_host_reservations:
   - name: monocluster
     address: 172.17.20.30
     mac_address:
-      - "02:11:32:20:6f:58"
+      # - "02:11:32:20:6f:58" # synology VM
+      - "00:e0:4c:68:00:0b"
     lease_time: 4h
 
 dnsmasq_static_addresses:
