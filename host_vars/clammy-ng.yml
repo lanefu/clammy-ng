@@ -256,6 +256,8 @@ foomuuri_zone_policy:
           description: ping iperf ssh
           rules:
             - ping
+            # FIXME: add easy abuse config
+            - saddr 92.241.37.91 drop
       - gateway:
           description: permit wg forwards
           rules:
@@ -267,6 +269,7 @@ foomuuri_zone_policy:
           rules:
             - plex daddr 192.168.3.142 accept
             - syncthing daddr 192.168.3.142 accept
+            - jamulus daddr 192.168.3.156 accept
       - server:
           description: permit port forwarding to k8s junk
           rules:
@@ -285,6 +288,7 @@ foomuuri_macros:
   - "wg_friendnet udp 53701"
   - "plex tcp 32400"
   - "syncthing tcp 22000"
+  - "jamulus udp 22124"
 
 foomuuri_templates:
   yolo:
@@ -329,6 +333,7 @@ foomuuri_nat:
     - iifname wan https dnat to 172.17.20.2
     - iifname wan plex dnat to 192.168.3.142
     - iifname wan syncthing dnat to 192.168.3.142
+    - iifname wan jamulus dnat to 192.168.3.156
 
 wan_netplan_config_file: /etc/netplan/wan.yaml
 wan_netplan_configuration:
