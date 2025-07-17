@@ -410,22 +410,22 @@ wireguard_netplan_configuration:
     tunnels:
       lanecloud0:
         mode: wireguard
-        key: "{{ wireguard_secrets.lanecloud0.private_key}}"
+        key: "{{ wireguard_secrets.lanecloud0.private_key }}"
         port: 55001
         peers:
-          #royalldragon01
+          # royalldragon01
           - keys:
               public: 53zHt91Vn3GeVUjw8bG0LTtGPLBZ+B3tNBoiYFrzTBk=
             allowed-ips: ["10.128.32.3/32"]
             keepalive: 30
             endpoint: 206.82.251.195:55001
-            #royalldragon02
+          # royalldragon02
           - keys:
               public: o5DP0ugmFlocj016bQgbgxE8dVd4+NXPgjuqhGrzQi4=
             allowed-ips: ["10.128.32.8/32"]
             keepalive: 30
             endpoint: 206.82.251.196:55001
-            #plus2e
+          # plus2e
           - keys:
               public: 7LKqULdfh/qPX/FxnL4CMETeT+PcbSB7Q+6L4yEQGWU=
             allowed-ips: ["10.128.32.1/32"]
@@ -618,29 +618,29 @@ dnsmasq_static_addresses:
     address: 192.168.3.8
   - name: mqtt.angrybear.com
     address: 192.168.3.142
-  - name: registry.angrybear.com
-    address: 172.17.20.2
-  - name: homeassistant.angrybear.com
-    address: 172.17.20.2
-  - name: esphome.angrybear.com
-    address: 172.17.20.2
   - name: clammy-ng.angrybear.com
     address: 192.168.101.1
   - name: p2pbridge-shed.angrybear.com
     address: 192.168.3.129
-  - name: www.lane-fu.com
-    address: 172.17.20.2
-  - name: m3.lane-fu.com
-    address: 172.17.20.2
-  - name: armbian.lane-fu.com
-    address: 172.17.20.2
-  - name: docs.lane-fu.com
-    address: 172.17.20.2
   - name: .ktest.angrybear.com
     address: 172.17.20.42
   - name: .mtest.lane-fu.com
     address: 172.17.20.30
   - name: .mtest.angrybear.com
+    address: 172.17.20.30
+  - name: tasmota.angrybear.com
+    address: 172.17.20.30
+  - name: esphome.angrybear.com
+    address: 172.17.20.30
+  - name: homeassistant.angrybear.com
+    address: 172.17.20.30
+  - name: docs.lane-fu.com
+    address: 172.17.20.30
+  - name: www.lane-fu.com
+    address: 172.17.20.30
+  - name: m3.lane-fu.com
+    address: 172.17.20.30
+  - name: registry.angrybear.com
     address: 172.17.20.30
 
 frr_use_upstream_repo_debian: false
@@ -651,7 +651,7 @@ frr_apt_always_install_latest: true
 dynamic_routing: true
 
 frr_router_id: 172.17.19.1
-#frr_version: 7.5.1
+# frr_version: 7.5.1
 frr_daemons:
   bfdd: false
   bgpd: false
