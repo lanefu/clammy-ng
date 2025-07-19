@@ -432,16 +432,61 @@ wireguard_netplan_configuration:
             keepalive: 30
             endpoint: 206.82.251.131:55001
 
+unbound_interfaces:
+  - 127.0.0.1
+  # - ::1
+unbound_port: 8853
+unbound_num_threads: 2
+unbound_verbosity: 1
+unbound_do_ip4: "yes"
+unbound_do_ip6: "no"
+unbound_do_udp: "yes"
+unbound_do_tcp: "yes"
+# i dont want this set because theni cant get my int.lanecloud.wtf addresses
+# unbound_private_addresses:
+# - 192.168.0.0/16
+# - 172.17.20.0/20
+# - 10.0.0.0/8
+unbound_access_control:
+  - 192.168.0.0/16 allow
+  - 172.17.20.0/20 allow
+  - 10.0.0.0/8 allow
+unbound_root_hints: "{{ unbound_directory }}/root.hints"
+unbound_root_hints_url: https://www.internic.net/domain/named.root
+unbound_root_hints_force_download: false
+
+unbound_prefetch: "yes"
+unbound_prefetch_key: "yes"
+
+unbound_control_enable: "yes"
+
+# FIXME: respip module breaks unbound check task (but it works)
+unbound_module_config: "respip validator iterator"
+unbound_rpz_zones:
+  - name: multi-light.rpz
+    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/light.txt
+    rpz-log: "yes"
+    rpz-log-name: dns_blocklist_multi_light
+  - name: tif.rpz
+    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/tif.txt
+    rpz-log: "yes"
+    rpz-log-name: dns_blocklist_tif
+  # - name: ultimate.rpz.angrybear.com
+  #   url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/ultimate.txt
+  #   rpz-log: 'yes'
+  #   rpz-log-name: dns_blocklist_ultimate
+
 dnsmasq_resolvconf_nameserver: "127.0.0.1"
 
 dnsmasq_do_not_listen_on_interfaces:
   - wan
 
 dnsmasq_nameservers:
-  - 1.1.1.2
-  - 1.0.0.2
+  - 127.0.0.1#8853
+  # - 1.1.1.2
+  # - 1.0.0.2
 
-dnsmasq_cache_size: 50
+dnsmasq_cache_size: 0
 
 dnsmasq_conditional_forwarders:
   - domain: compound.angrybear.com
