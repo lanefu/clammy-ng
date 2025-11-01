@@ -101,6 +101,13 @@ foomuuri_networks:
     interface: wg0
     description: sam
     zone: gateway
+  clammy_podman0:
+    interface: clammy_podman0
+    description: podman bridge
+    zone: podman
+    address: "172.17.18.1"
+    netmask: "255.255.255.0"
+    address_summarized: "172.17.18.1/24"
 
 foomuuri_config_dbus_zone: dmz
 iperf_rule: "tcp 5201"
@@ -250,6 +257,12 @@ foomuuri_zone_policy:
           description: i want internet
           rules:
             - accept
+  podman:
+    to_zone:
+      - any:
+          description: allow full access for now
+          rules:
+            - template yolo
   wan:
     to_zone:
       - any:
@@ -341,6 +354,7 @@ wan_netplan_configuration:
     ethernets:
       wan:
         dhcp4: yes
+        critical: yes
 
 lan_netplan_config_file: /etc/netplan/lan.yaml
 lan_netplan_configuration:
@@ -702,6 +716,7 @@ dnsmasq_static_addresses:
 
 frr_use_upstream_repo_debian: false
 frr_apt_version: frr-stable
+# FIXME: doesnt seem to be a debian 13 yet, but maybe we should use offical debian
 frr_apt_repository: "deb https://deb.frrouting.org/frr bookworm {{ frr_apt_version }}"
 frr_apt_always_install_latest: true
 
@@ -736,7 +751,7 @@ frr_ospf:
         #        - 10.99.99.12/30
   passive_interfaces:
     - wan
-#frr_static:
+# frr_static:
 #  10.252.0.0/16:
 #    10.252.2.1
 log_adjacency_changes: true
@@ -766,3 +781,6 @@ inadyn_providers:
       35376437373066333236346637643232323061633036343263396530646139366338326536623939
       3932353661616332340a303863333465653537663631313764306130666438383532346537623531
       3337
+
+comforts_use_podman: true
+comforts_podman_address_summarized: "{{ foomuuri_networks.clammy_podman0.address_summarized }}"
