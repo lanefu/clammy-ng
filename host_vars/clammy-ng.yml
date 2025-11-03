@@ -1,4 +1,8 @@
 ---
+sysctl_base_extra_settings:
+  "net.netfilter.nf_conntrack_udp_timeout": "60"
+  "net.core.netdev_budget": "600"
+
 netplan_enabled: true
 netplan_apply: false
 netplan_packages:
@@ -373,8 +377,8 @@ lan_netplan_configuration:
         parameters:
           mode: 802.3ad
           lacp-rate: fast
-          mii-monitor-interval: 100
-          transmit-hash-policy: layer2
+          mii-monitor-interval: 500
+          transmit-hash-policy: layer3+4
         addresses:
           - "{{ foomuuri_networks.bond0.address_summarized }}"
     vlans:
