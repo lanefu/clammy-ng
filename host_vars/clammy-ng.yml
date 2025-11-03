@@ -773,6 +773,7 @@ distribute_list:
     dir: out
 
 configure_dynamic_dns: true
+inadyn_interface: wan
 inadyn_providers:
   - name: easydns
     username: superbeef
