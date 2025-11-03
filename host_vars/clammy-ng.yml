@@ -378,7 +378,8 @@ lan_netplan_configuration:
           mode: 802.3ad
           lacp-rate: fast
           mii-monitor-interval: 500
-          transmit-hash-policy: layer3+4
+          # layer2 just seems to work better than layer2+3 or layer3+4 on router stop changing it
+          transmit-hash-policy: layer2
         addresses:
           - "{{ foomuuri_networks.bond0.address_summarized }}"
     vlans:
