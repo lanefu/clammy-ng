@@ -704,6 +704,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.30
   - name: .mtest.angrybear.com
     address: 172.17.20.30
+  - name: .home.angrybear.com
+    address: 172.17.20.30
   - name: tasmota.angrybear.com
     address: 172.17.20.30
   - name: esphome.angrybear.com
