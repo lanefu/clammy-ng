@@ -306,6 +306,7 @@ foomuuri_macros:
   - "plex tcp 32400"
   - "syncthing tcp 22000"
   - "jamulus udp 22124"
+  - "coap udp 5683"
 
 foomuuri_templates:
   yolo:
@@ -335,6 +336,7 @@ foomuuri_templates:
       - https
       - syslog
       - nfs
+      - coap
       - reject log
 
 foomuuri_nat:
