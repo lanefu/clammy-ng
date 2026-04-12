@@ -235,6 +235,7 @@ foomuuri_zone_policy:
             - broadcast accept
             - multicast accept
             - iperf3
+            - lmstudio daddr 192.168.3.180 accept
       - wan:
           description: yolo
           rules:
@@ -307,6 +308,7 @@ foomuuri_macros:
   - "syncthing tcp 22000"
   - "jamulus udp 22124"
   - "coap udp 5683"
+  - "lmstudio tcp 1234"
 
 foomuuri_templates:
   yolo:
