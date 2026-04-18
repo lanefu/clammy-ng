@@ -1,0 +1,28 @@
+- hosts:
+    - example_routers
+
+  tasks:
+    - name: Install router health snapshot helper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../files/router_health_snapshot.sh"
+        dest: /usr/local/bin/router_health_snapshot.sh
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+      tags:
+        - overlay
+        - troubleshooting
+
+    - name: Disable utility services meant for ad hoc use
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: "{{ utility_services_disabled | default([]) }}"
+      when: utility_services_disabled is defined
+      tags:
+        - extras
+        - comforts
+        - overlay
+        - systemd
