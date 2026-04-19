@@ -155,6 +155,10 @@ foomuuri_zone_policy:
           description: yolo
           rules:
             - template yolo
+      - localhost:
+          description: permit BGP peering from the ArmLab nodes
+          rules:
+            - bgp
   dmz:
     to_zone:
       - any:
@@ -301,6 +305,7 @@ foomuuri_zone_policy:
 
 foomuuri_macros:
   - "iperf3 tcp 5201"
+  - "bgp tcp 179"
   - "wg_lanecloud udp 55001"
   - "wg_wg0 udp 54613"
   - "wg_friendnet udp 53701"
@@ -712,6 +717,10 @@ dnsmasq_static_addresses:
     address: 192.168.3.129
   - name: .ktest.angrybear.com
     address: 172.17.20.42
+  - name: traefik.armlab.angrybear.com
+    address: 172.17.28.2
+  - name: nginx.armlab.angrybear.com
+    address: 172.17.28.3
   - name: .mtest.lane-fu.com
     address: 172.17.20.30
   - name: .mtest.angrybear.com
@@ -745,7 +754,7 @@ frr_router_id: 172.17.19.1
 # frr_version: 7.5.1
 frr_daemons:
   bfdd: false
-  bgpd: false
+  bgpd: true
   isisd: false
   ldpd: false
   nhrpd: false
@@ -786,6 +795,21 @@ redistribute: # A list of protocols to redistribute
 distribute_list:
   - name: 10
     dir: out
+
+frr_bgp:
+  asns:
+    64512:
+      log_neighbor_changes: true
+      no_ebgp_requires_policy: true
+      listen_range:
+        172.17.20.0/24: armlab-nodes
+      neighbors:
+        armlab-nodes:
+          asn: 64513
+          is_peer_group: true
+          description: ArmLab Cilium nodes
+          af_v4:
+            - activate
 
 configure_dynamic_dns: true
 inadyn_interface: wan
