@@ -1,6 +1,13 @@
 - hosts:
     - example_routers
 
+  pre_tasks:
+    - name: Load repo-root host vars for the home overlay
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../host_vars/{{ inventory_hostname }}.yml"
+      tags:
+        - always
+
   tasks:
     - name: Install router health snapshot helper
       ansible.builtin.copy:
@@ -14,6 +21,34 @@
         - overlay
         - troubleshooting
 
+    - name: Install router firewall LGTM forwarding config
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../../templates/rsyslog.d/50-router-firewall-lgtm.conf.j2"
+        dest: /etc/rsyslog.d/50-router-firewall-lgtm.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: rsyslogd -N1 -f %s
+      become: true
+      when: router_firewall_lgtm_enabled | default(false) | bool
+      notify:
+        - Restart rsyslog
+      tags:
+        - overlay
+        - router-firewall-lgtm
+
+    - name: Remove router firewall LGTM forwarding config when disabled
+      ansible.builtin.file:
+        path: /etc/rsyslog.d/50-router-firewall-lgtm.conf
+        state: absent
+      become: true
+      when: not (router_firewall_lgtm_enabled | default(false) | bool)
+      notify:
+        - Restart rsyslog
+      tags:
+        - overlay
+        - router-firewall-lgtm
+
     - name: Disable utility services meant for ad hoc use
       ansible.builtin.systemd:
         name: "{{ item }}"
@@ -26,3 +61,13 @@
         - comforts
         - overlay
         - systemd
+
+  handlers:
+    - name: Restart rsyslog
+      ansible.builtin.systemd:
+        name: rsyslog
+        state: restarted
+      become: true
+      tags:
+        - overlay
+        - router-firewall-lgtm

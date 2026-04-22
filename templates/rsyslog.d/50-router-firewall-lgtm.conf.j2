@@ -1,0 +1,18 @@
+# Forward Foomuuri/nftables firewall events to monocluster Alloy.
+# Local rsyslog rules continue processing these events after this action.
+if ($syslogfacility-text == "kern" and re_match($msg, "^[[:space:]]*[[:alnum:]_-]+-[[:alnum:]_-]+[[:space:]]+(ACCEPT|DROP|REJECT)[[:space:]]")) then {
+  action(
+    type="omfwd"
+    target="{{ router_firewall_lgtm_target }}"
+    port="{{ router_firewall_lgtm_port }}"
+    protocol="tcp"
+    template="RSYSLOG_SyslogProtocol23Format"
+    action.resumeRetryCount="-1"
+    action.resumeInterval="10"
+    queue.type="LinkedList"
+    queue.filename="router_firewall_lgtm"
+    queue.maxdiskspace="64m"
+    queue.saveonshutdown="on"
+    queue.spoolDirectory="/var/spool/rsyslog"
+  )
+}

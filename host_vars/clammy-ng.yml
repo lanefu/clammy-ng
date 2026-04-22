@@ -118,6 +118,10 @@ iperf_rule: "tcp 5201"
 
 foomuuri_start_allowed: yes
 
+router_firewall_lgtm_enabled: true
+router_firewall_lgtm_target: 172.17.20.30
+router_firewall_lgtm_port: 31514
+
 foomuuri_zone_policy:
   localhost:
     to_zone:
