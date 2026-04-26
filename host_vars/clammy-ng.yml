@@ -719,12 +719,8 @@ dnsmasq_static_addresses:
     address: 192.168.101.1
   - name: p2pbridge-shed.angrybear.com
     address: 192.168.3.129
-  - name: .ktest.angrybear.com
-    address: 172.17.20.42
-  - name: traefik.armlab.angrybear.com
+  - name: .armlab.lane-fu.com
     address: 172.17.28.2
-  - name: nginx.armlab.angrybear.com
-    address: 172.17.28.3
   - name: .mtest.lane-fu.com
     address: 172.17.20.30
   - name: .mtest.angrybear.com
