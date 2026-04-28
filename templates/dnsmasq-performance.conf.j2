@@ -1,0 +1,17 @@
+# Performance tuning for dnsmasq under high DNS load (Kubernetes)
+# Added to address intermittent EAI_AGAIN errors from pods
+
+# Increase maximum number of concurrent DNS queries
+# Default: 150, which is too low for Kubernetes workloads
+dns-forward-max=5000
+
+# Maximum TTL for entries from upstream (1 hour)
+# Default: 0 (use upstream TTL)
+max-ttl=3600
+
+# TTL for negative caching (NXDOMAIN responses) - 1 minute
+# Reduces repeated queries for non-existent domains
+neg-ttl=60
+
+# Local TTL for /etc/hosts and DHCP entries - 1 minute
+local-ttl=60

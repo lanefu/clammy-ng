@@ -62,7 +62,32 @@
         - overlay
         - systemd
 
+    - name: Install dnsmasq performance tuning config
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../../templates/dnsmasq-performance.conf.j2"
+        dest: /etc/dnsmasq.d/performance.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: dnsmasq --test --conf-file=%s
+      become: true
+      notify:
+        - Restart dnsmasq
+      tags:
+        - overlay
+        - dnsmasq
+        - performance
+
   handlers:
+    - name: Restart dnsmasq
+      ansible.builtin.systemd:
+        name: dnsmasq
+        state: restarted
+      become: true
+      tags:
+        - overlay
+        - dnsmasq
+
     - name: Restart rsyslog
       ansible.builtin.systemd:
         name: rsyslog
