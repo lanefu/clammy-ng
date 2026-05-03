@@ -1,0 +1,109 @@
+netplan_enabled: true
+netplan_apply: false
+wan_netplan_config_file: /etc/netplan/wan.yaml
+wan_netplan_configuration:
+  network:
+    ethernets:
+      enp1s0:
+        dhcp4: yes
+        critical: yes
+lan_netplan_config_file: /etc/netplan/lan.yaml
+lan_netplan_configuration:
+  network:
+    ethernets:
+      enp2s0:
+        dhcp4: no
+        addresses:
+          - 192.168.100.2/24
+      enp3s0:
+        dhcp4: no
+        addresses:
+          - 192.168.102.1/24
+dnsmasq_enable_dhcp: true
+dnsmasq_config: true
+dnsmasq_listen_port: 53
+unbound_port: 8853
+dnsmasq_nameservers:
+  - 127.0.0.1#8853
+foomuuri_start_allowed: true
+dynamic_routing: true
+foomuuri_networks:
+  lan:
+    interface: enp3s0
+    description: lan subnet
+    zone: lan
+    address: 192.168.102.1
+    netmask: 255.255.255.0
+    address_summarized: 192.168.102.1/24
+    dhcp:
+      start: 192.168.102.100
+      end: 192.168.102.200
+  gateway:
+    interface: enp2s0
+    description: router transit
+    zone: gateway
+    address: 192.168.100.2
+    netmask: 255.255.255.0
+    address_summarized: 192.168.100.2/24
+foomuuri_zone_policy:
+  lan:
+    to_zone:
+      - any:
+          description: permissive lan to any
+          rules:
+            - template yolo
+  localhost:
+    to_zone:
+      - any:
+          description: permit everything to/from router
+          rules:
+            - accept
+  gateway:
+    to_zone:
+      - any:
+          description: allow routing protocol traffic
+          rules:
+            - nft "ip protocol 89 accept"
+            - nft "ip protocol 2 accept"
+            - template yolo
+      - localhost:
+          description: permit ssh
+          rules:
+            - ssh accept
+  wan:
+    to_zone:
+      - localhost:
+          description: permit ssh and ping management from the WAN-side lab network
+          rules:
+            - ssh accept
+            - ping
+foomuuri_nat:
+  snat:
+    - saddr 192.168.102.0/24 oifname gateway masquerade
+  dnat: []
+foomuuri_templates:
+  yolo:
+    description: common outgoing services
+    rules:
+      - dhcp-server
+      - dhcp-client
+      - broadcast accept
+      - multicast accept
+      - accept
+frr_router_id: 192.168.100.2
+frr_daemons:
+  bfdd: false
+  bgpd: false
+  ospfd: true
+  zebra: true
+frr_ospf:
+  redistribute:
+    - static
+    - kernel
+    - connected
+  areas:
+    0:
+      networks:
+        - 192.168.100.0/24
+  passive_interfaces:
+    - lan

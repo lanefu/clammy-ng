@@ -1,0 +1,13 @@
+router_experiment:
+  vars:
+    ansible_user: lane
+  hosts:
+    test-router-1:
+      ansible_host: 172.17.20.90
+      # router-test-1 is the stable management jump host for the lab.
+      # Behavior stays in repo-root host_vars/test-router-1.yml.
+    test-router-2:
+      ansible_host: "{{ lookup('pipe', '/Users/lane/GIT/EMPIRE/empirectl router leases router-test-2 || true') | trim }}"
+      ansible_ssh_common_args: "-o ProxyJump=lane@172.17.20.90"
+      # router-test-2 stays DHCP-managed and is reached through router-test-1.
+      # Behavior stays in repo-root host_vars/test-router-2.yml.

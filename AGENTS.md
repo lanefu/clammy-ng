@@ -32,6 +32,21 @@ ansible-playbook -b home.yml --limit clammy-ng --tags unbound
 ansible-playbook -b home.yml --limit clammy-ng --tags troubleshooting
 ```
 
+## ArmLab BGP Notes
+
+- `host_vars/clammy-ng.yml` is the router source of truth for DNS, firewall,
+  and FRR changes.
+- Static service names for ArmLab live in `dnsmasq_static_addresses`.
+- The ArmLab service VIP block is `172.17.28.0/28`.
+- BGP peering from the ArmLab nodes to `clammy-ng` is allowed with the `bgp`
+  macro / TCP 179.
+- If ArmLab service VIPs stop routing, check:
+  - `sudo vtysh -c "show ip bgp summary"`
+  - `sudo vtysh -c "show ip route 172.17.28.2/32"`
+  - `sudo vtysh -c "show ip route 172.17.28.3/32"`
+- If Ansible says BGP is configured but no peers appear, restart FRR and check
+  whether the Cilium agents on the cluster have reloaded the BGP feature.
+
 ## Controller Environment
 
 - Activate the repo-local `venv` before using Ansible.
@@ -113,6 +128,53 @@ It captures:
 - interface counters
 - failed units
 - recent Unbound logs
+
+## Live Firewall CLI
+
+If Ansible fails, go to the router and inspect the live firewall directly.
+
+```bash
+sudo /usr/sbin/foomuuri check
+sudo /usr/sbin/foomuuri status
+sudo /usr/sbin/foomuuri list
+sudo /usr/sbin/foomuuri list macro
+sudo /usr/sbin/foomuuri list zone-zone server-dmz
+sudo /usr/sbin/foomuuri iplist list
+```
+
+Useful commands:
+
+- `check` verifies the config files before loading them.
+- `status` shows whether Foomuuri is running and prints the zone/interface map.
+- `list` shows the active ruleset.
+- `list macro` shows all known macros.
+- `list zone-zone <zone-zone...>` is useful when you want to inspect a specific
+  policy path.
+- `iplist list` shows resolved and tracked IP list entries.
+
+Use this CLI when debugging firewall generation, macro expansion, or a failed
+reload that may not be obvious from Ansible output alone.
+
+## Quick Touchpoints
+
+- DNS records and wildcard host mappings:
+  - `host_vars/clammy-ng.yml`
+  - `dnsmasq_static_addresses`
+- DHCP scopes and reservations:
+  - `host_vars/clammy-ng.yml`
+  - `dnsmasq_dhcp_scopes`
+  - `dnsmasq_dhcp_host_reservations`
+- Routing and dynamic protocol behavior:
+  - `host_vars/clammy-ng.yml`
+  - the `frr_*` vars
+- Firewall / VLAN policy:
+  - `host_vars/clammy-ng.yml`
+  - `foomuuri_zone_policy`
+  - `foomuuri_nat`
+- Base vs home-only router behavior:
+  - `full.yml`
+  - `home.yml`
+  - `playbooks/overlays/home.yml`
 
 ## Current Investigation Notes
 

@@ -1,0 +1,119 @@
+# Lab-only router experiment entrypoint.
+# This stays separate from home.yml and uses the experimental router inventory.
+- hosts:
+    - router_experiment
+
+  tasks:
+    - name: sanitize armbian defaults
+      import_role:
+        name: lanefu.clammy.sanitize_armbian_defaults
+      tags:
+        - core
+        - sanitize
+        - system
+    - name: sysctl base configurations
+      import_role:
+        name: lanefu.clammy.sysctl_base
+      tags:
+        - core
+        - sysctl
+        - system
+    - name: configure wan interface with netplan
+      import_role:
+        name: lanefu.clammy.netplan
+      vars:
+        netplan_configuration: "{{ wan_netplan_configuration }}"
+        netplan_config_file: "{{ wan_netplan_config_file }}"
+        netplan_apply: True
+      tags:
+        - netplan
+        - wan
+        - interfaces
+    # FIXME: need more elegant way in role to apply / flush
+    - name: Flush handlers to apply netplan WAN now
+      meta: flush_handlers
+      tags:
+        - netplan
+        - wan
+        - interfaces
+    - name: configure lan interfaces with netplan
+      import_role:
+        name: lanefu.clammy.netplan
+      vars:
+        netplan_configuration: "{{ lan_netplan_configuration }}"
+        netplan_config_file: "{{ lan_netplan_config_file }}"
+        netplan_apply: True
+        netplan_remove_existing: false
+      tags:
+        - netplan
+        - lan
+        - interfaces
+    # FIXME: need more elegant way in role to apply / flush
+    - name: Flush handlers to apply netplan LAN now
+      meta: flush_handlers
+      tags:
+        - netplan
+        - lan
+        - interfaces
+    - name: Wireguard interfaces
+      debug:
+        msg: you would probably do wireguard interfaces here
+    - name: install unbound recursive dns resolver
+      import_role:
+        name: lanefu.clammy.unbound
+      tags:
+        - dns
+        - unbound
+    - name: dnsmasq role
+      import_role:
+        name: lanefu.clammy.dnsmasq
+      tags:
+        - dns
+        - dhcp
+        - dnsmasq
+      environment:
+        CRYPTOGRAPHY_OPENSSL_NO_LEGACY: "1"
+    # FIXME: need more elegant way in role to apply / flush
+    - name: Flush handlers to apply dnsmasq dns etc
+      meta: flush_handlers
+      tags:
+        - dnsmasq
+        - dns
+        - dhcp
+    - name: frr routing role
+      import_role:
+        name: lanefu.clammy.frr
+      tags:
+        - frr
+        - routing
+    - name: Flush handlers to apply frrouting
+      meta: flush_handlers
+      tags:
+        - frrouting
+        - frr
+    - name: foomuuri firewall role
+      import_role:
+        name: lanefu.clammy.foomuuri
+      tags:
+        - foomuuri
+        - firewall
+    - name: Install chrony ntp server
+      import_role:
+        name: frzk.chrony
+      tags:
+        - ntp
+        - chrony
+    - name: Install extra router creature comforts
+      import_role:
+        name: lanefu.clammy.creature_comforts
+      tags:
+        - extras
+        - comforts
+    - name: configure dynamic dns client
+      import_role:
+        name: lanefu.clammy.inadyn
+      tags:
+        - dyndns
+        - dynamic-dns
+        - inadyn
+      when: configure_dynamic_dns | default('') is truthy(convert_bool=true)

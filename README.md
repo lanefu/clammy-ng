@@ -109,6 +109,27 @@ ansible-galaxy install -r requirements-clammy-ng.yml
 - See the [nanopi-r5s host var](host_vars/nanopi-r5s.yml) for configuration
   example of all functionality.
 
+## Router experiments
+
+Use the lab-only router boundary when working with test routers:
+
+- playbook: [`router-experiment.yml`](router-experiment.yml)
+- inventory: [`inventory/router-experiment.yml`](inventory/router-experiment.yml)
+- behavior source of truth: [`host_vars/test-router-1.yml`](host_vars/test-router-1.yml)
+- second experimental router behavior: [`host_vars/test-router-2.yml`](host_vars/test-router-2.yml)
+
+This path is intentionally separate from `home.yml` so the production router
+composition stays unchanged while the lab router stack evolves independently.
+
+The experiment follows the live `lane` NetBox tenant and the same BGP ASN
+convention as the home router stack:
+
+- `192.168.100.0/24` on VLAN 1000 for the transit link
+- `192.168.101.0/24` on VLAN 1001 for the first router LAN
+- `192.168.102.0/24` on VLAN 1002 for the second router LAN
+- router side ASN: `64512`
+- armlab side ASN: `64513`
+
 ## Quirks
 
 ### netplan

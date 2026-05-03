@@ -729,6 +729,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.30
   - name: tasmota.angrybear.com
     address: 172.17.20.30
+  - name: router-test-1.angrybear.com
+    address: 172.17.20.90
   - name: esphome.angrybear.com
     address: 172.17.20.30
   - name: homeassistant.angrybear.com
