@@ -296,16 +296,6 @@ foomuuri_zone_policy:
             - plex daddr 192.168.3.142 accept
             - syncthing daddr 192.168.3.142 accept
             - jamulus daddr 192.168.3.156 accept
-      - server:
-          description: permit port forwarding to k8s junk
-          rules:
-            - http daddr 172.17.20.30 accept
-            - https daddr 172.17.20.30 accept
-      - localhost:
-          description: permit haproxy port forwards
-          rules:
-            - http daddr 172.17.20.2 accept
-            - https daddr 172.17.20.2 accept
 
 foomuuri_macros:
   - "iperf3 tcp 5201"
@@ -356,11 +346,7 @@ foomuuri_nat:
     - saddr 192.168.3.0/24 oifname wan masquerade
     - saddr 172.17.16.0/20 oifname wan masquerade
   dnat:
-    #    - iifname wan wg_lanecloud dnat to 172.17.19.2
     - iifname wan wg_wg0 dnat to 172.17.19.2
-    # - iifname wan wg_friendnet dnat to 172.17.19.2
-    - iifname wan http dnat to 172.17.20.2
-    - iifname wan https dnat to 172.17.20.2
     - iifname wan plex dnat to 192.168.3.142
     - iifname wan syncthing dnat to 192.168.3.142
     - iifname wan jamulus dnat to 192.168.3.156
