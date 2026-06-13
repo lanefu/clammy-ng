@@ -24,6 +24,7 @@
       vars:
         netplan_configuration: "{{ wan_netplan_configuration }}"
         netplan_config_file: "{{ wan_netplan_config_file }}"
+        netplan_networkd_dropins: "{{ wan_netplan_networkd_dropins | default({}) }}"
         netplan_apply: True
       tags:
         - netplan
@@ -42,6 +43,7 @@
       vars:
         netplan_configuration: "{{ lan_netplan_configuration }}"
         netplan_config_file: "{{ lan_netplan_config_file }}"
+        netplan_networkd_dropins: "{{ lan_netplan_networkd_dropins | default({}) }}"
         netplan_apply: True
         netplan_remove_existing: false
       tags:

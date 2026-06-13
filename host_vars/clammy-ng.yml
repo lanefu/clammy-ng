@@ -282,6 +282,8 @@ foomuuri_zone_policy:
           description: ping iperf ssh
           rules:
             - ping
+            - dhcp-client
+            - multicast accept
             # FIXME: add easy abuse config
             - saddr 92.241.37.91 drop
       - gateway:
@@ -290,6 +292,10 @@ foomuuri_zone_policy:
             - wg_lanecloud
             - wg_wg0
             - wg_friendnet
+      - localhost:
+          description: permit DHCPv6 replies to the router
+          rules:
+            - dhcpv6-client
       - user:
           description: permit plex forwarding to synology
           rules:
@@ -298,6 +304,7 @@ foomuuri_zone_policy:
             - jamulus daddr 192.168.3.156 accept
 
 foomuuri_macros:
+  - "dhcpv6-client udp 546 ipv6"
   - "iperf3 tcp 5201"
   - "bgp tcp 179"
   - "wg_lanecloud udp 55001"
@@ -352,11 +359,60 @@ foomuuri_nat:
     - iifname wan jamulus dnat to 192.168.3.156
 
 wan_netplan_config_file: /etc/netplan/wan.yaml
+router_ipv6_pd_prefix_hint: "::/56"
+router_ipv6_pd_without_ra: solicit
+router_ipv6_pd_ra_dhcpv6_client: always
+router_ipv6_pd_use_address: false
+router_ipv6_pd_rapid_commit: false
+router_ipv6_pd_uplink_interface: wan
+router_ipv6_pd_downstream_interface: bond0
+router_ipv6_pd_downstream_subnet_id: "1"
+wan_netplan_networkd_dropins:
+  wan:
+    dropins:
+      - name: 50-verizon-dhcpv6.conf
+        content: |
+          [Network]
+          IPv6Forwarding=yes
+
+          [DHCPv6]
+          PrefixDelegationHint={{ router_ipv6_pd_prefix_hint }}
+          WithoutRA={{ router_ipv6_pd_without_ra }}
+          UseAddress={{ router_ipv6_pd_use_address | bool | ternary('yes', 'no') }}
+          UseDelegatedPrefix=yes
+          RapidCommit={{ router_ipv6_pd_rapid_commit | bool | ternary('yes', 'no') }}
+
+          [IPv6AcceptRA]
+          DHCPv6Client={{ router_ipv6_pd_ra_dhcpv6_client }}
+lan_netplan_networkd_dropins:
+  bond0:
+    dropins:
+      - name: 50-verizon-dhcpv6-pd.conf
+        content: |
+          [Network]
+          DHCPPrefixDelegation=yes
+          IPv6SendRA=yes
+          IPv6Forwarding=yes
+
+          [DHCPPrefixDelegation]
+          UplinkInterface={{ router_ipv6_pd_uplink_interface }}
+          SubnetId={{ router_ipv6_pd_downstream_subnet_id }}
+          Announce=yes
+
+          [IPv6SendRA]
+          EmitDNS=yes
 wan_netplan_configuration:
   network:
     ethernets:
       wan:
         dhcp4: yes
+        dhcp6: yes
+        accept-ra: yes
+        dhcp6-overrides:
+          use-dns: true
+          use-ntp: true
+          send-hostname: true
+          use-hostname: true
         critical: yes
 
 lan_netplan_config_file: /etc/netplan/lan.yaml

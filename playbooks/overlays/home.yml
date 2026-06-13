@@ -21,6 +21,19 @@
         - overlay
         - troubleshooting
 
+    - name: Install router IPv6 status helper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../files/router_ipv6_status.sh"
+        dest: /usr/local/bin/router_ipv6_status.sh
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+      tags:
+        - overlay
+        - troubleshooting
+        - ipv6
+
     - name: Install router firewall LGTM forwarding config
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../../templates/rsyslog.d/50-router-firewall-lgtm.conf.j2"

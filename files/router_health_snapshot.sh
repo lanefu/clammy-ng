@@ -34,6 +34,12 @@ show_cmd "dns path via dnsmasq" sh -c \
 show_cmd "dns path via unbound" sh -c \
   "dig +time=2 +tries=1 @127.0.0.1 -p 8853 openai.com A | sed -n '1,24p'"
 
+show_cmd "wan networkd status" networkctl status wan --no-pager
+show_cmd "bond0 networkd status" networkctl status bond0 --no-pager
+show_cmd "ipv6 summary" /usr/local/bin/router_ipv6_status.sh
+show_cmd "ipv6 routes" sh -c \
+  "ip -6 addr show dev bond0; printf '\\n'; ip -6 route show; printf '\\n'; ip -6 route get 2607:f8b0:4004:c17::8a"
+
 show_cmd "conntrack sysctls" sh -c \
   "sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max net.netfilter.nf_conntrack_buckets 2>/dev/null"
 show_cmd "softnet stat" sh -c \
