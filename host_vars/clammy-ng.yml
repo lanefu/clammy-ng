@@ -533,6 +533,9 @@ unbound_do_ip4: "yes"
 unbound_do_ip6: "no"
 unbound_do_udp: "yes"
 unbound_do_tcp: "yes"
+unbound_so_reuseport: "yes"
+unbound_outgoing_range: 8192
+unbound_num_queries_per_thread: 1024
 # i dont want this set because theni cant get my int.lanecloud.wtf addresses
 # unbound_private_addresses:
 # - 192.168.0.0/16
