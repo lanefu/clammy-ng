@@ -1,7 +1,7 @@
 # Lab-only router experiment entrypoint.
-# This stays separate from home.yml and uses the experimental router inventory.
+# This stays separate from home.yml and targets only router_lab_experiment.
 - hosts:
-    - router_experiment
+    - router_lab_experiment
 
   tasks:
     - name: sysctl base configurations

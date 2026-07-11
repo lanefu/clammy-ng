@@ -113,7 +113,7 @@ ansible-galaxy install -r requirements-clammy-ng.yml
 
 Use the lab-only router boundary when working with test routers:
 
-- playbook: [`router-experiment.yml`](router-experiment.yml)
+- playbook: [`playbooks/router_experiment.yml`](playbooks/router_experiment.yml)
 - inventory: [`inventory/router-experiment.yml`](inventory/router-experiment.yml)
 - behavior source of truth: [`host_vars/test-router-1.yml`](host_vars/test-router-1.yml)
 - second experimental router behavior: [`host_vars/test-router-2.yml`](host_vars/test-router-2.yml)

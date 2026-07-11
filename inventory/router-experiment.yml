@@ -1,4 +1,4 @@
-router_experiment:
+router_lab_experiment:
   vars:
     ansible_user: lane
   hosts:
