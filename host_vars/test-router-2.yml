@@ -4,18 +4,28 @@ wan_netplan_config_file: /etc/netplan/wan.yaml
 wan_netplan_configuration:
   network:
     ethernets:
-      enp1s0:
-        dhcp4: yes
+      wan:
+        dhcp4: no
+        addresses:
+          - 172.17.20.91/24
+        gateway4: 172.17.20.1
+        nameservers:
+          addresses:
+            - 172.17.20.1
+            - 1.1.1.1
         critical: yes
 lan_netplan_config_file: /etc/netplan/lan.yaml
 lan_netplan_configuration:
   network:
     ethernets:
-      enp2s0:
+      transit:
         dhcp4: no
         addresses:
           - 192.168.100.2/24
-      enp3s0:
+        routes:
+          - to: 172.17.20.30/32
+            via: 192.168.100.1
+      lan:
         dhcp4: no
         addresses:
           - 192.168.102.1/24
@@ -25,11 +35,33 @@ dnsmasq_listen_port: 53
 unbound_port: 8853
 dnsmasq_nameservers:
   - 127.0.0.1#8853
+dnsmasq_bind_interfaces:
+  - lo
+  - lan
+dnsmasq_bind_listen_only_interfaces: true
+dnsmasq_cache_size: 0
+dnsmasq_pri_domain_name: router-test.lan
+dnsmasq_dhcp_scopes:
+  - interface: lan
+    netmask: 255.255.255.0
+    start: 192.168.102.100
+    end: 192.168.102.200
+    lease_time: 4h
+dnsmasq_dhcp_options:
+  - option: router
+    value:
+      - 192.168.102.1
+  - option: dns-server
+    value:
+      - 192.168.102.1
+  - option: domain-search
+    value:
+      - router-test.lan
 foomuuri_start_allowed: true
 dynamic_routing: true
 foomuuri_networks:
   lan:
-    interface: enp3s0
+    interface: lan
     description: lan subnet
     zone: lan
     address: 192.168.102.1
@@ -38,13 +70,20 @@ foomuuri_networks:
     dhcp:
       start: 192.168.102.100
       end: 192.168.102.200
-  gateway:
-    interface: enp2s0
+  transit:
+    interface: transit
     description: router transit
     zone: gateway
     address: 192.168.100.2
     netmask: 255.255.255.0
     address_summarized: 192.168.100.2/24
+  wan:
+    interface: wan
+    description: wan management
+    zone: wan
+    address: 172.17.20.91
+    netmask: 255.255.255.0
+    address_summarized: 172.17.20.91/24
 foomuuri_zone_policy:
   lan:
     to_zone:
@@ -58,18 +97,28 @@ foomuuri_zone_policy:
           description: permit everything to/from router
           rules:
             - accept
+      - gateway:
+          description: permit router-originated lab transit checks and BGP
+          rules:
+            - ping
+            - nft "tcp dport 179 accept"
   gateway:
     to_zone:
       - any:
-          description: allow routing protocol traffic
+          description: allow routed lab traffic
           rules:
-            - nft "ip protocol 89 accept"
-            - nft "ip protocol 2 accept"
             - template yolo
       - localhost:
-          description: permit ssh
+          description: permit lab transit BGP and ping
           rules:
-            - ssh accept
+            - ping
+            - nft "tcp dport 179 accept"
+      - lan:
+          description: permit upstream reachability proof to router-test-2 LAN
+          rules:
+            - nft "ip saddr 172.17.0.0/16 ip daddr 192.168.102.0/24 icmp type echo-request accept"
+            - nft "ip saddr 192.168.100.0/24 ip daddr 192.168.102.0/24 icmp type echo-request accept"
+            - nft "ip saddr 192.168.101.0/24 ip daddr 192.168.102.0/24 icmp type echo-request accept"
   wan:
     to_zone:
       - localhost:
@@ -77,9 +126,9 @@ foomuuri_zone_policy:
           rules:
             - ssh accept
             - ping
+            - nft "tcp dport 179 accept"
 foomuuri_nat:
-  snat:
-    - saddr 192.168.102.0/24 oifname gateway masquerade
+  snat: []
   dnat: []
 foomuuri_templates:
   yolo:
@@ -93,17 +142,28 @@ foomuuri_templates:
 frr_router_id: 192.168.100.2
 frr_daemons:
   bfdd: false
-  bgpd: false
-  ospfd: true
+  bgpd: true
+  ospfd: false
   zebra: true
-frr_ospf:
-  redistribute:
-    - static
-    - kernel
-    - connected
-  areas:
-    0:
+frr_bgp:
+  asns:
+    64514:
+      log_neighbor_changes: true
+      no_ebgp_requires_policy: true
       networks:
-        - 192.168.100.0/24
-  passive_interfaces:
-    - lan
+        - 192.168.102.0/24
+      neighbors:
+        192.168.100.1:
+          asn: 64513
+          description: router-test-1 lab transit
+          af_v4:
+            - activate
+            - prefix-list LAB_ROUTER2_OUT out
+
+frr_prefix_list:
+  LAB_ROUTER2_OUT:
+    10 permit:
+      prefix: 192.168.102.0/24
+    99 deny:
+      prefix: 0.0.0.0/0
+      match: le 32

@@ -4,13 +4,6 @@
     - router_experiment
 
   tasks:
-    - name: sanitize armbian defaults
-      import_role:
-        name: lanefu.clammy.sanitize_armbian_defaults
-      tags:
-        - core
-        - sanitize
-        - system
     - name: sysctl base configurations
       import_role:
         name: lanefu.clammy.sysctl_base
@@ -24,6 +17,7 @@
       vars:
         netplan_configuration: "{{ wan_netplan_configuration }}"
         netplan_config_file: "{{ wan_netplan_config_file }}"
+        netplan_networkd_dropins: "{{ wan_netplan_networkd_dropins | default({}) }}"
         netplan_apply: True
       tags:
         - netplan
@@ -42,6 +36,7 @@
       vars:
         netplan_configuration: "{{ lan_netplan_configuration }}"
         netplan_config_file: "{{ lan_netplan_config_file }}"
+        netplan_networkd_dropins: "{{ lan_netplan_networkd_dropins | default({}) }}"
         netplan_apply: True
         netplan_remove_existing: false
       tags:
@@ -55,6 +50,14 @@
         - netplan
         - lan
         - interfaces
+    - name: refresh apt package metadata after lab WAN DNS is active
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      become: true
+      tags:
+        - packages
+        - apt
     - name: Wireguard interfaces
       debug:
         msg: you would probably do wireguard interfaces here

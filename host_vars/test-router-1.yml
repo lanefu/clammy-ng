@@ -8,6 +8,10 @@ wan_netplan_configuration:
         addresses:
           - 172.17.20.90/24
         gateway4: 172.17.20.1
+        nameservers:
+          addresses:
+            - 172.17.20.1
+            - 1.1.1.1
         critical: yes
 lan_netplan_config_file: /etc/netplan/lan.yaml
 lan_netplan_configuration:
@@ -17,6 +21,17 @@ lan_netplan_configuration:
         dhcp4: no
         addresses:
           - 192.168.103.1/24
+      transit:
+        dhcp4: no
+        addresses:
+          - 192.168.100.1/24
+      primary:
+        dhcp4: no
+        addresses:
+          - 192.168.101.2/24
+        routes:
+          - to: 172.17.20.30/32
+            via: 192.168.101.1
 dnsmasq_enable_dhcp: true
 dnsmasq_config: true
 dnsmasq_listen_port: 53
@@ -47,7 +62,7 @@ dnsmasq_dhcp_options:
       - router-test.lan
 foomuuri_start_allowed: true
 unbound_port: 8853
-dynamic_routing: false
+dynamic_routing: true
 foomuuri_networks:
   lan:
     interface: lan
@@ -59,6 +74,20 @@ foomuuri_networks:
     dhcp:
       start: 192.168.103.100
       end: 192.168.103.200
+  transit:
+    interface: transit
+    description: router transit
+    zone: gateway
+    address: 192.168.100.1
+    netmask: 255.255.255.0
+    address_summarized: 192.168.100.1/24
+  primary:
+    interface: primary
+    description: primary router test transit
+    zone: primary
+    address: 192.168.101.2
+    netmask: 255.255.255.0
+    address_summarized: 192.168.101.2/24
   wan:
     interface: wan
     description: wan management
@@ -83,6 +112,39 @@ foomuuri_zone_policy:
           description: permit everything to/from router
           rules:
             - accept
+  gateway:
+    to_zone:
+      - any:
+          description: allow routed lab transit traffic
+          rules:
+            - ping
+      - localhost:
+          description: permit lab transit BGP and ping to the router itself
+          rules:
+            - ping
+            - nft "tcp dport 179 accept"
+      - primary:
+          description: permit downstream lab prefixes toward primary transit
+          rules:
+            - nft "ip saddr 192.168.102.0/24 ip daddr 172.17.20.0/24 icmp type echo-reply accept"
+            - nft "ip saddr 192.168.102.0/24 ip daddr 192.168.101.0/24 icmp type echo-reply accept"
+  primary:
+    to_zone:
+      - localhost:
+          description: permit narrow primary-router BGP and ping on lab transit
+          rules:
+            - ping
+            - nft "tcp dport 179 accept"
+      - gateway:
+          description: permit primary-router reachability proof to downstream router LAN
+          rules:
+            - nft "ip saddr 172.17.0.0/16 ip daddr 192.168.102.0/24 icmp type echo-request accept"
+            - nft "ip saddr 192.168.101.0/24 ip daddr 192.168.102.0/24 icmp type echo-request accept"
+      - lan:
+          description: permit primary-router transit reachability proof to lab LAN
+          rules:
+            - nft "ip saddr 172.17.0.0/16 ip daddr 192.168.103.0/24 icmp type echo-request accept"
+            - nft "ip saddr 192.168.101.0/24 ip daddr 192.168.103.0/24 icmp type echo-request accept"
   wan:
     to_zone:
       - localhost:
@@ -106,6 +168,42 @@ foomuuri_templates:
 frr_router_id: 172.17.20.90
 frr_daemons:
   bfdd: false
-  bgpd: false
+  bgpd: true
   ospfd: false
   zebra: true
+frr_bgp:
+  asns:
+    64513:
+      log_neighbor_changes: true
+      no_ebgp_requires_policy: true
+      networks:
+        - 192.168.103.0/24
+      neighbors:
+        192.168.101.1:
+          asn: 64512
+          description: primary router test transit narrow lab proof
+          af_v4:
+            - activate
+            - prefix-list LAB_ROUTER1_TO_PRIMARY out
+        192.168.100.2:
+          asn: 64514
+          description: router-test-2 lab transit
+          af_v4:
+            - activate
+            - prefix-list LAB_ROUTER1_FROM_R2 in
+
+frr_prefix_list:
+  LAB_ROUTER1_FROM_R2:
+    10 permit:
+      prefix: 192.168.102.0/24
+    99 deny:
+      prefix: 0.0.0.0/0
+      match: le 32
+  LAB_ROUTER1_TO_PRIMARY:
+    10 permit:
+      prefix: 192.168.102.0/24
+    20 permit:
+      prefix: 192.168.103.0/24
+    99 deny:
+      prefix: 0.0.0.0/0
+      match: le 32
