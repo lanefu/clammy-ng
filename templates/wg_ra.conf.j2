@@ -1,0 +1,12 @@
+[Interface]
+Address = {{ wireguard_remote_access.address }}
+ListenPort = {{ wireguard_remote_access.listen_port }}
+PrivateKey = {{ wg_ra_server_private_key.content | b64decode | trim }}
+
+{% for client in wireguard_remote_access.clients %}
+[Peer]
+# {{ client.name }}
+PublicKey = {{ wg_ra_client_public_keys.results[loop.index0].content | b64decode | trim }}
+AllowedIPs = {{ client.address }}
+
+{% endfor %}

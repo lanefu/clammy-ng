@@ -1,0 +1,4 @@
+[Unit]
+# friendnet0 uses hostname endpoints, so wait for the local resolver stack.
+After=dnsmasq.service unbound.service
+Wants=dnsmasq.service unbound.service

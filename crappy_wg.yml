@@ -29,6 +29,35 @@
       notify:
         - "restart wg"
 
+    - name: ensure wireguard boot-order drop-in directories
+      file:
+        path: "/etc/systemd/system/wg-quick@{{ item }}.service.d"
+        state: directory
+        mode: '0755'
+        owner: root
+      loop:
+        - friendnet0
+        - wg0
+      tags:
+        - wireguard
+        - wg
+
+    - name: render wireguard boot-order drop-ins
+      template:
+        src: "systemd/wg-quick@friendnet0.service.d/10-wait-for-dns.conf.j2"
+        dest: "/etc/systemd/system/wg-quick@{{ item }}.service.d/10-wait-for-dns.conf"
+        mode: '0644'
+        owner: root
+      loop:
+        - friendnet0
+        - wg0
+      register: wg_dns_wait_dropins
+      tags:
+        - wireguard
+        - wg
+      notify:
+        - "restart wg boot-order"
+
   handlers:
     - name: "restart wg"
       systemd_service:
@@ -36,5 +65,14 @@
         state: restarted
         enabled: yes
       loop:  "{{ wg_results.results }}"
+      when: item is changed
+
+    - name: "restart wg boot-order"
+      systemd_service:
+        name: "wg-quick@{{ item.item }}"
+        state: restarted
+        enabled: yes
+        daemon_reload: true
+      loop: "{{ wg_dns_wait_dropins.results }}"
       when: item is changed
       

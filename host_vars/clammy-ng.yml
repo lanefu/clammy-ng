@@ -105,6 +105,13 @@ foomuuri_networks:
     interface: wg0
     description: sam
     zone: gateway
+  wg_ra:
+    interface: wg_ra
+    description: remote access WireGuard
+    address: "10.98.19.254"
+    netmask: "255.255.255.255"
+    address_summarized: "10.98.19.254/32"
+    zone: user
   clammy_podman0:
     interface: clammy_podman0
     description: podman bridge
@@ -294,9 +301,10 @@ foomuuri_zone_policy:
             - wg_wg0
             - wg_friendnet
       - localhost:
-          description: permit DHCPv6 replies to the router
+          description: permit DHCPv6 replies and remote access WireGuard
           rules:
             - dhcpv6-client
+            - wg_ra
       - user:
           description: permit plex forwarding to synology
           rules:
@@ -311,6 +319,7 @@ foomuuri_macros:
   - "wg_lanecloud udp 55001"
   - "wg_wg0 udp 54613"
   - "wg_friendnet udp 53701"
+  - "wg_ra udp 53702"
   - "plex tcp 32400"
   - "syncthing tcp 22000"
   - "jamulus udp 22124"
@@ -352,6 +361,7 @@ foomuuri_nat:
   snat:
     - saddr 192.168.101.0/24 oifname wan masquerade
     - saddr 192.168.3.0/24 oifname wan masquerade
+    - saddr 10.98.19.0/24 oifname wan masquerade
     - saddr 172.17.16.0/20 oifname wan masquerade
   dnat:
     - iifname wan wg_wg0 dnat to 172.17.19.2
@@ -486,6 +496,25 @@ chrony_allow:
   - 10.0.0.0/8
   - 192.168.0.0/16
   - 172.16.0.0/12
+
+wireguard_remote_access:
+  interface: wg_ra
+  address: 10.98.19.254/32
+  listen_port: 53702
+  endpoint: "compound.angrybear.com:53702"
+  dns: 192.168.3.1
+  client_allowed_ips: "0.0.0.0/0"
+  persistent_keepalive: 25
+  config_dir: /etc/wireguard/wg_ra
+  clients:
+    - name: lane-macbook
+      address: 10.98.19.10/32
+    - name: lane-mobile
+      address: 10.98.19.11/32
+    - name: dania-mobile
+      address: 10.98.19.12/32
+    - name: dania-macbook
+      address: 10.98.19.13/32
 
 wireguard_secrets:
   lanecloud0:

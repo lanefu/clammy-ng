@@ -1,0 +1,138 @@
+---
+- name: Install WireGuard remote access packages
+  ansible.builtin.apt:
+    name:
+      - wireguard-tools
+      - qrencode
+    state: present
+    update_cache: true
+  become: true
+
+- name: Ensure WireGuard config directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: /etc/wireguard
+      mode: "0700"
+    - path: "{{ wireguard_remote_access.config_dir }}"
+      mode: "0700"
+    - path: "{{ wireguard_remote_access.config_dir }}/clients"
+      mode: "0700"
+  become: true
+
+- name: Generate wg_ra server private key
+  ansible.builtin.command:
+    cmd: wg genkey
+    creates: "{{ wireguard_remote_access.config_dir }}/server.key"
+  register: wg_ra_server_private_key_generated
+  become: true
+  no_log: true
+
+- name: Store wg_ra server private key
+  ansible.builtin.copy:
+    content: "{{ wg_ra_server_private_key_generated.stdout }}\n"
+    dest: "{{ wireguard_remote_access.config_dir }}/server.key"
+    owner: root
+    group: root
+    mode: "0600"
+  when: wg_ra_server_private_key_generated is changed
+  become: true
+  no_log: true
+
+- name: Read wg_ra server private key
+  ansible.builtin.slurp:
+    src: "{{ wireguard_remote_access.config_dir }}/server.key"
+  register: wg_ra_server_private_key
+  become: true
+  no_log: true
+
+- name: Derive wg_ra server public key
+  ansible.builtin.shell:
+    cmd: wg pubkey < "{{ wireguard_remote_access.config_dir }}/server.key" > "{{ wireguard_remote_access.config_dir }}/server.pub"
+    creates: "{{ wireguard_remote_access.config_dir }}/server.pub"
+  become: true
+
+- name: Read wg_ra server public key
+  ansible.builtin.slurp:
+    src: "{{ wireguard_remote_access.config_dir }}/server.pub"
+  register: wg_ra_server_public_key
+  become: true
+
+- name: Generate wg_ra client private keys
+  ansible.builtin.command:
+    cmd: wg genkey
+    creates: "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.key"
+  loop: "{{ wireguard_remote_access.clients }}"
+  register: wg_ra_client_private_keys_generated
+  become: true
+  no_log: true
+
+- name: Store wg_ra client private keys
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ wireguard_remote_access.config_dir }}/{{ item.item.name }}.key"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ wg_ra_client_private_keys_generated.results }}"
+  when: item is changed
+  become: true
+  no_log: true
+
+- name: Derive wg_ra client public keys
+  ansible.builtin.shell:
+    cmd: wg pubkey < "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.key" > "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.pub"
+    creates: "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.pub"
+  loop: "{{ wireguard_remote_access.clients }}"
+  become: true
+
+- name: Read wg_ra client public keys
+  ansible.builtin.slurp:
+    src: "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.pub"
+  loop: "{{ wireguard_remote_access.clients }}"
+  register: wg_ra_client_public_keys
+  become: true
+
+- name: Render wg_ra server config
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/wg_ra.conf.j2"
+    dest: "/etc/wireguard/{{ wireguard_remote_access.interface }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  notify: Restart wg_ra
+  no_log: true
+
+- name: Read wg_ra client private keys
+  ansible.builtin.slurp:
+    src: "{{ wireguard_remote_access.config_dir }}/{{ item.name }}.key"
+  loop: "{{ wireguard_remote_access.clients }}"
+  register: wg_ra_client_private_keys
+  become: true
+  no_log: true
+
+- name: Render wg_ra client configs
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/wg_ra_client.conf.j2"
+    dest: "{{ wireguard_remote_access.config_dir }}/clients/{{ client.name }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    client: "{{ item.0 }}"
+    wg_ra_client_private_key: "{{ item.1 }}"
+  loop: "{{ wireguard_remote_access.clients | zip(wg_ra_client_private_keys.results) | list }}"
+  become: true
+  no_log: true
+
+- name: Enable and start wg_ra
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ wireguard_remote_access.interface }}"
+    enabled: true
+    state: started
+  become: true

@@ -109,6 +109,13 @@
         - unbound
         - performance
 
+    - name: Configure wg_ra remote access WireGuard
+      ansible.builtin.import_tasks: wireguard_remote_access.yml
+      tags:
+        - overlay
+        - wireguard
+        - wg-ra
+
   handlers:
     - name: Restart dnsmasq
       ansible.builtin.systemd:
@@ -138,3 +145,13 @@
         - overlay
         - unbound
         - performance
+
+    - name: Restart wg_ra
+      ansible.builtin.systemd:
+        name: "wg-quick@{{ wireguard_remote_access.interface }}"
+        state: restarted
+      become: true
+      tags:
+        - overlay
+        - wireguard
+        - wg-ra

@@ -1,0 +1,10 @@
+[Interface]
+PrivateKey = {{ wg_ra_client_private_key.content | b64decode | trim }}
+Address = {{ client.address }}
+DNS = {{ wireguard_remote_access.dns }}
+
+[Peer]
+PublicKey = {{ wg_ra_server_public_key.content | b64decode | trim }}
+Endpoint = {{ wireguard_remote_access.endpoint }}
+AllowedIPs = {{ wireguard_remote_access.client_allowed_ips }}
+PersistentKeepalive = {{ wireguard_remote_access.persistent_keepalive }}
