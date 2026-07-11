@@ -143,10 +143,11 @@ foomuuri_zone_policy:
           rules:
             - template yolo
       - localhost:
-          description: permit haproxy port forwards
+          description: permit test-segment services and lab BGP
           rules:
             - http daddr 172.17.20.2 accept
             - https daddr 172.17.20.2 accept
+            - bgp
   user:
     to_zone:
       - any:
@@ -776,6 +777,8 @@ dnsmasq_static_addresses:
     address: 172.17.20.30
   - name: router-test-1.angrybear.com
     address: 172.17.20.90
+  - name: router-test-2.angrybear.com
+    address: 172.17.20.91
   - name: esphome.angrybear.com
     address: 172.17.20.30
   - name: homeassistant.angrybear.com
@@ -857,6 +860,22 @@ frr_bgp:
           description: ArmLab Cilium nodes
           af_v4:
             - activate
+        192.168.101.2:
+          asn: 64513
+          description: router-test-1 lab transit
+          af_v4:
+            - activate
+            - prefix-list LAB_ROUTER_TEST_PREFIXES in
+
+frr_prefix_list:
+  LAB_ROUTER_TEST_PREFIXES:
+    10 permit:
+      prefix: 192.168.103.0/24
+    20 permit:
+      prefix: 192.168.102.0/24
+    99 deny:
+      prefix: 0.0.0.0/0
+      match: le 32
 
 configure_dynamic_dns: true
 inadyn_interface: wan
