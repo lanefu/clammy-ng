@@ -814,8 +814,6 @@ dnsmasq_static_addresses:
     address: 172.17.20.30
   - name: docs.lane-fu.com
     address: 172.17.20.30
-  - name: www.lane-fu.com
-    address: 172.17.20.30
   - name: m3.lane-fu.com
     address: 172.17.20.30
   - name: registry.angrybear.com
