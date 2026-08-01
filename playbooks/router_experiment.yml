@@ -4,6 +4,12 @@
     - router_lab_experiment
 
   tasks:
+    - name: load router experiment host vars explicitly
+      ansible.builtin.include_vars:
+        file: "../host_vars/{{ inventory_hostname }}.yml"
+      tags:
+        - always
+
     - name: sysctl base configurations
       import_role:
         name: lanefu.clammy.sysctl_base

@@ -47,6 +47,30 @@ ansible-playbook -b home.yml --limit clammy-ng --tags troubleshooting
 - If Ansible says BGP is configured but no peers appear, restart FRR and check
   whether the Cilium agents on the cluster have reloaded the BGP feature.
 
+## Router Experiment Development
+
+The disposable router lab is the preferred validation path for router-role
+changes before applying `home.yml`. Its source of truth is split deliberately:
+`armlab` owns VM/topology lifecycle and this repo owns the isolated router
+behavior in `inventory/router-experiment.yml`, `host_vars/test-router-*.yml`,
+and `playbooks/router_experiment.yml`.
+
+Run the complete lifecycle from the control wrapper:
+
+```bash
+/Users/lane/GIT/EMPIRE/control/empirectl armlab router-lab develop one-router-bgp
+/Users/lane/GIT/EMPIRE/control/empirectl armlab router-lab repeat one-router-bgp 3
+```
+
+The experiment playbook must remain separate from `home.yml` and `full.yml`.
+The repeatability command is intentionally operator-run and should be used
+after changes to interfaces, firewall policy, DHCP, FRR, or cloud-init.
+For local static validation, run:
+
+```bash
+bash tests/router_experiment_smoke.sh
+```
+
 ## Controller Environment
 
 - Activate the repo-local `venv` before using Ansible.
