@@ -1,0 +1,4 @@
+# Static marker for the Spot dynamic inventory. Pass the Spot inventory as a
+# second -i source; it supplies hosts tagged purpose_bgp_wireguard.
+purpose_bgp_wireguard:
+  hosts: {}

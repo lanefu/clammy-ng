@@ -1,0 +1,354 @@
+# Disposable lab-only eBGP over WireGuard proof.
+# This is intentionally separate from home.yml/full.yml and never targets
+# clammy-ng. Table=off is intentional: FRR owns the routes.
+- name: Prepare lab peers and keys
+  tags: [prepare]
+  hosts:
+    - router_lab_experiment
+    - purpose_bgp_wireguard
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Require exactly one disposable Spot peer for the first proof
+      ansible.builtin.assert:
+        that:
+          - groups['purpose_bgp_wireguard'] | length == 1
+        fail_msg: >-
+          Refusing ambiguous AWS Spot BGP topology; expected exactly one
+          purpose_bgp_wireguard instance.
+      run_once: true
+    - name: Load existing experimental-router settings
+      ansible.builtin.include_vars:
+        file: "../host_vars/{{ inventory_hostname }}.yml"
+      when: inventory_hostname in groups['router_lab_experiment']
+    - name: Install WireGuard tools
+      ansible.builtin.apt:
+        name:
+          - wireguard-tools
+          - mtr-tiny
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Persist forwarding for routed lab prefixes
+      ansible.builtin.lineinfile:
+        path: /etc/sysctl.d/99-bgp-wireguard-lab.conf
+        regexp: '^net\.ipv4\.ip_forward='
+        line: net.ipv4.ip_forward=1
+        create: true
+        mode: '0644'
+    - name: Enable forwarding immediately
+      ansible.builtin.command: sysctl -w net.ipv4.ip_forward=1
+      changed_when: false
+    - name: Create key directory
+      ansible.builtin.file:
+        path: /etc/wireguard/bgp
+        state: directory
+        mode: '0700'
+    - name: Generate peer private key once
+      ansible.builtin.shell: wg genkey > /etc/wireguard/bgp/private.key
+      args:
+        creates: /etc/wireguard/bgp/private.key
+      no_log: true
+    - name: Read peer private key
+      ansible.builtin.slurp:
+        src: /etc/wireguard/bgp/private.key
+      register: bgp_wireguard_private_key
+      no_log: true
+    - name: Derive peer public key
+      ansible.builtin.shell: "printf '%s' '{{ bgp_wireguard_private_key.content | b64decode | trim }}' | wg pubkey"
+      register: bgp_wireguard_public_key_cmd
+      changed_when: false
+      no_log: true
+    - name: Save public key as a host fact
+      ansible.builtin.set_fact:
+        bgp_wireguard_public_key: "{{ bgp_wireguard_public_key_cmd.stdout }}"
+    - name: Add Spot demonstration prefix
+      ansible.builtin.command: ip address replace 10.250.100.1/32 dev lo
+      when: inventory_hostname in groups['purpose_bgp_wireguard']
+
+- name: Configure the experimental router
+  tags: [router]
+  hosts: router_lab_experiment
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    bgp_wireguard_spot_ssh_key: "{{ ansible_ssh_private_key_file | default('/Users/lane/.ssh/lane_2021.key') }}"
+    bgp_wireguard_lan_client_ip: 192.168.103.189
+    bgp_wireguard_spot_host: "{{ groups['purpose_bgp_wireguard'][0] }}"
+    bgp_wireguard_foomuuri_networks:
+      wg_bgp:
+        interface: wg_bgp
+        description: BGP WireGuard lab tunnel
+        zone: bg
+        address: 10.254.0.1
+        netmask: 255.255.255.252
+        address_summarized: 10.254.0.1/30
+    bgp_wireguard_foomuuri_policy:
+      bg:
+        to_zone:
+          - localhost:
+              description: permit BGP over lab WireGuard
+              rules:
+                - ping
+                - 'nft "tcp dport 179 accept"'
+          - any:
+              description: permit only the lab LAN prefix
+              rules:
+                - 'nft "ip daddr 192.168.103.0/24 accept"'
+    bgp_wireguard_frr:
+      asns:
+        64513:
+          neighbors:
+            10.254.0.2:
+              asn: 65001
+              description: AWS Spot over WireGuard
+              af_v4:
+                - activate
+                - prefix-list BGP_WG_ROUTER_OUT out
+    bgp_wireguard_prefix_lists:
+      BGP_WG_ROUTER_OUT:
+        10 permit:
+          prefix: 192.168.103.0/24
+        99 deny:
+          prefix: 0.0.0.0/0
+          match: le 32
+    frr_monitor: false
+  tasks:
+    - name: Extend lab Foomuuri and FRR models for the tunnel
+      ansible.builtin.set_fact:
+        foomuuri_networks: "{{ foomuuri_networks | combine(bgp_wireguard_foomuuri_networks, recursive=True) }}"
+        foomuuri_zone_policy: "{{ foomuuri_zone_policy | combine(bgp_wireguard_foomuuri_policy, recursive=True) }}"
+        frr_bgp: "{{ frr_bgp | combine(bgp_wireguard_frr, recursive=True) }}"
+        frr_prefix_list: "{{ frr_prefix_list | combine(bgp_wireguard_prefix_lists, recursive=True) }}"
+    - name: Render router WireGuard config with automatic routes disabled
+      ansible.builtin.copy:
+        dest: /etc/wireguard/wg_bgp.conf
+        mode: '0600'
+        content: |
+          [Interface]
+          Address = 10.254.0.1/30
+          ListenPort = 51820
+          PrivateKey = {{ bgp_wireguard_private_key.content | b64decode | trim }}
+          Table = off
+
+          [Peer]
+          PublicKey = {{ hostvars[bgp_wireguard_spot_host].bgp_wireguard_public_key }}
+          Endpoint = {{ hostvars[bgp_wireguard_spot_host].ansible_host }}:51820
+          AllowedIPs = 10.254.0.2/32, 10.250.100.1/32
+          PersistentKeepalive = 25
+      no_log: true
+    - name: Enable router WireGuard service
+      ansible.builtin.systemd:
+        name: wg-quick@wg_bgp
+        enabled: true
+        state: restarted
+        daemon_reload: true
+    - name: Apply clammy Unbound role to the experimental router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.unbound
+    - name: Apply clammy dnsmasq role to the experimental router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.dnsmasq
+      environment:
+        CRYPTOGRAPHY_OPENSSL_NO_LEGACY: "1"
+    - name: Apply clammy FRR role to the lab router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.frr
+    - name: Restart FRR after initial configuration
+      ansible.builtin.systemd:
+        name: frr
+        state: restarted
+    - name: Apply clammy Foomuuri role to the lab router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.foomuuri
+    - name: Flush routing and firewall handlers
+      ansible.builtin.meta: flush_handlers
+
+- name: Configure the AWS Spot peer
+  tags: [spot]
+  hosts: purpose_bgp_wireguard
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    bgp_wireguard_spot_ssh_key: "{{ ansible_ssh_private_key_file | default('/Users/lane/.ssh/lane_2021.key') }}"
+    bgp_wireguard_lan_client_ip: 192.168.103.189
+    # Render/check through the role first; start asynchronously below so a
+    # firewall transition cannot strand the Ansible control connection.
+    foomuuri_start_allowed: false
+    frr_monitor: false
+    frr_router_id: 10.254.0.2
+    frr_daemons:
+      bfdd: false
+      bgpd: true
+      ospfd: false
+      zebra: true
+    frr_bgp:
+      asns:
+        65001:
+          log_neighbor_changes: true
+          no_ebgp_requires_policy: true
+          networks:
+            - 10.250.100.1/32
+          neighbors:
+            10.254.0.1:
+              asn: 64513
+              description: experimental router over WireGuard
+              af_v4:
+                - activate
+                - prefix-list BGP_WG_SPOT_OUT out
+    frr_prefix_list:
+      BGP_WG_SPOT_OUT:
+        10 permit:
+          prefix: 10.250.100.1/32
+        99 deny:
+          prefix: 0.0.0.0/0
+          match: le 32
+    foomuuri_networks:
+      wan:
+        interface: "{{ ansible_default_ipv4.interface }}"
+        description: AWS Spot public interface
+        zone: wan
+        address: "{{ ansible_default_ipv4.address }}"
+        netmask: "{{ ansible_default_ipv4.netmask | default('255.255.255.0') }}"
+        address_summarized: "{{ ansible_default_ipv4.address }}/32"
+      wg_bgp:
+        interface: wg_bgp
+        description: BGP WireGuard lab tunnel
+        zone: bg
+        address: 10.254.0.2
+        netmask: 255.255.255.252
+        address_summarized: 10.254.0.2/30
+    foomuuri_zone_policy:
+      wan:
+        to_zone:
+          - localhost:
+              description: permit SSH and WireGuard transport
+              rules:
+                # The dedicated AWS security group limits this zone to the
+                # controller's SSH / router's WireGuard source addresses.
+                - accept
+      localhost:
+        to_zone:
+          - any:
+              description: permit Spot egress
+              rules:
+                - accept
+      bg:
+        to_zone:
+          - localhost:
+              description: permit BGP over WireGuard
+              rules:
+                - ping
+                - 'nft "tcp dport 22 accept"'
+                - nft "tcp dport 179 accept"
+          - any:
+              description: permit routed lab prefixes
+              rules:
+                - nft "ip daddr 192.168.103.0/24 accept"
+    foomuuri_nat:
+      snat: []
+      dnat: []
+  tasks:
+    - name: Render Spot WireGuard config with automatic routes disabled
+      ansible.builtin.copy:
+        dest: /etc/wireguard/wg_bgp.conf
+        mode: '0600'
+        content: |
+          [Interface]
+          Address = 10.254.0.2/30
+          ListenPort = 51820
+          PrivateKey = {{ bgp_wireguard_private_key.content | b64decode | trim }}
+          Table = off
+
+          [Peer]
+          PublicKey = {{ hostvars['test-router-1'].bgp_wireguard_public_key }}
+          AllowedIPs = 10.254.0.1/32, 192.168.103.0/24
+          PersistentKeepalive = 25
+      no_log: true
+    - name: Enable Spot WireGuard service
+      ansible.builtin.systemd:
+        name: wg-quick@wg_bgp
+        enabled: true
+        state: restarted
+        daemon_reload: true
+    - name: Apply clammy FRR role to the Spot peer
+      ansible.builtin.import_role:
+        name: lanefu.clammy.frr
+    - name: Restart FRR after initial configuration
+      ansible.builtin.systemd:
+        name: frr
+        state: restarted
+    - name: Apply clammy Foomuuri role to the Spot peer
+      ansible.builtin.import_role:
+        name: lanefu.clammy.foomuuri
+    - name: Verify Spot learned the experimental LAN through WireGuard
+      ansible.builtin.command: vtysh -c 'show ip bgp 192.168.103.0/24'
+      register: bgp_spot_route
+      changed_when: false
+      failed_when: "'10.254.0.1' not in bgp_spot_route.stdout"
+    - name: Verify the learned route is installed through WireGuard
+      ansible.builtin.command: ip route get "{{ bgp_wireguard_lan_client_ip }}"
+      register: spot_route_lookup
+      changed_when: false
+      failed_when: "'dev wg_bgp' not in spot_route_lookup.stdout"
+    - name: Show Spot route lookup toward the LAN client
+      ansible.builtin.debug:
+        var: spot_route_lookup.stdout_lines
+    - name: Verify WireGuard has a peer handshake
+      ansible.builtin.shell: "wg show wg_bgp latest-handshakes | awk 'NF >= 2 && $2 > 0 { found=1 } END { exit(found ? 0 : 1) }'"
+      changed_when: false
+    - name: Verify router learned the Spot demonstration prefix via BGP
+      ansible.builtin.command: vtysh -c 'show ip bgp 10.250.100.1/32'
+      delegate_to: test-router-1
+      register: bgp_router_route
+      changed_when: false
+      failed_when: "'10.254.0.2' not in bgp_router_route.stdout"
+    - name: Show router BGP route output
+      ansible.builtin.debug:
+        var: bgp_router_route.stdout_lines
+    - name: Verify router can reach the Spot demonstration prefix
+      ansible.builtin.command: ping -c 3 -W 2 10.250.100.1
+      delegate_to: test-router-1
+      changed_when: false
+    - name: Verify routed reachability to the experimental router LAN
+      ansible.builtin.command: ping -c 3 -W 2 "{{ bgp_wireguard_lan_client_ip }}"
+      register: spot_to_lan_client_ping
+      changed_when: false
+    - name: Show Spot-to-LAN-client ping output
+      ansible.builtin.debug:
+        var: spot_to_lan_client_ping.stdout_lines
+    - name: Capture Spot-to-router MTR over the WireGuard BGP peer
+      ansible.builtin.command: mtr -r -n -c 3 -i 0.2 -T -P 179 10.254.0.1
+      register: spot_mtr
+      changed_when: false
+    - name: Show Spot-to-router MTR evidence
+      ansible.builtin.debug:
+        var: spot_mtr.stdout_lines
+    - name: Capture router-to-Spot MTR over the WireGuard BGP peer
+      ansible.builtin.command: mtr -r -n -c 3 -i 0.2 -T -P 179 10.254.0.2
+      delegate_to: test-router-1
+      register: router_mtr
+      changed_when: false
+    - name: Show router-to-Spot MTR evidence
+      ansible.builtin.debug:
+        var: router_mtr.stdout_lines
+    - name: Capture Spot-to-LAN-client MTR through the router
+      ansible.builtin.command: mtr -r -n -c 3 -i 0.2 "{{ bgp_wireguard_lan_client_ip }}"
+      register: spot_to_lan_mtr
+      changed_when: false
+    - name: Show Spot-to-LAN-client MTR evidence
+      ansible.builtin.debug:
+        var: spot_to_lan_mtr.stdout_lines
+    - name: Start Spot Foomuuri after the routing proof
+      ansible.builtin.systemd:
+        name: foomuuri
+        enabled: true
+        state: started
+      async: 10
+      poll: 0
+    - name: Allow the asynchronous firewall start to settle
+      ansible.builtin.pause:
+        seconds: 3
