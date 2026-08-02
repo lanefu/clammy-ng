@@ -178,6 +178,8 @@ frr_bgp:
       no_ebgp_requires_policy: true
       networks:
         - 192.168.103.0/24
+        # Exact tunnel prefix exported to clammy-ng for AWS worker return path.
+        - 10.254.0.0/30
       neighbors:
         192.168.101.1:
           asn: 64512
@@ -204,6 +206,10 @@ frr_prefix_list:
       prefix: 192.168.102.0/24
     20 permit:
       prefix: 192.168.103.0/24
+    30 permit:
+      prefix: 10.254.0.0/30
+    40 permit:
+      prefix: 172.17.28.5/32
     99 deny:
       prefix: 0.0.0.0/0
       match: le 32

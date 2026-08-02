@@ -1,0 +1,208 @@
+---
+# Configure the disposable virtual-router side of the ArmLab AWS Spot
+# worker path. This playbook is intentionally separate from home.yml/full.yml.
+- name: Validate ArmLab Spot bridge inputs
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Require exactly one worker for the first bridge
+      ansible.builtin.assert:
+        that:
+          - groups['purpose_armlab_worker'] | default([]) | length == 1
+        fail_msg: >-
+          The first bridge supports exactly one purpose_armlab_worker. Add a
+          per-worker tunnel map before expanding the pool.
+    - name: Require protected worker key material
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'ARMLAB_SPOT_WORKER_PUBLIC_KEY') | length > 0
+          - lookup('env', 'ARMLAB_SPOT_WORKER_ADDRESS') | length > 0
+          - lookup('env', 'ARMLAB_SPOT_WORKER_ENDPOINT') | length > 0
+        fail_msg: >-
+          Set ARMLAB_SPOT_WORKER_PUBLIC_KEY, ARMLAB_SPOT_WORKER_ADDRESS, and
+          ARMLAB_SPOT_WORKER_ENDPOINT in the protected execution environment.
+
+- name: Configure the disposable ArmLab Spot virtual router
+  hosts: router_lab_experiment
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    frr_monitor: false
+    armlab_spot_worker_host: "{{ groups['purpose_armlab_worker'][0] }}"
+    armlab_spot_router_interface: wg_armlab
+    armlab_spot_router_address: 10.254.0.1/30
+    armlab_spot_worker_address: "{{ lookup('env', 'ARMLAB_SPOT_WORKER_ADDRESS') | regex_replace('/[0-9]+$', '/32') }}"
+    armlab_spot_worker_public_key: "{{ lookup('env', 'ARMLAB_SPOT_WORKER_PUBLIC_KEY') }}"
+    armlab_spot_worker_endpoint: "{{ lookup('env', 'ARMLAB_SPOT_WORKER_ENDPOINT') }}"
+    armlab_spot_service_vip: 172.17.28.5/32
+    armlab_spot_foomuuri_networks:
+      wg_armlab:
+        interface: wg_armlab
+        description: ArmLab AWS Spot WireGuard transport
+        zone: armlab_spot
+        address: 10.254.0.1
+        netmask: 255.255.255.252
+        address_summarized: 10.254.0.1/30
+    armlab_spot_foomuuri_policy:
+      armlab_spot:
+        to_zone:
+          - localhost:
+              description: Permit WireGuard BGP and diagnostics
+              rules:
+                - ping
+                - 'nft "tcp dport 179 accept"'
+          - any:
+              description: Permit only ArmLab control and service traffic
+              rules:
+                - 'nft "ip daddr 172.17.20.0/24 accept"'
+                - 'nft "ip daddr 172.17.28.5/32 accept"'
+      primary:
+        to_zone:
+          - armlab_spot:
+              description: Permit return traffic to the exact Spot tunnel/VIP
+              rules:
+                - 'nft "ip daddr 10.254.0.0/30 accept"'
+                - 'nft "ip daddr 172.17.28.5/32 accept"'
+      wan:
+        to_zone:
+          - localhost:
+              description: Keep disposable router management reachable from LAN only
+              rules:
+                - 'nft "ip saddr { 172.17.20.0/24, 192.168.3.0/24 } tcp dport 22 accept"'
+          - armlab_spot:
+              description: Permit return traffic when the ArmLab subnet is the lab router WAN
+              rules:
+                - 'nft "ip daddr 10.254.0.0/30 accept"'
+                - 'nft "ip daddr 172.17.28.5/32 accept"'
+    armlab_spot_frr:
+      asns:
+        64513:
+          neighbors:
+            10.254.0.2:
+              asn: 64514
+              description: ArmLab AWS Spot Cilium BGP
+              af_v4:
+                - activate
+                - prefix-list ARMLAB_SPOT_FROM_WORKER in
+    armlab_spot_prefix_lists:
+      ARMLAB_SPOT_FROM_WORKER:
+        10 permit:
+          prefix: 172.17.28.5/32
+        99 deny:
+          prefix: 0.0.0.0/0
+          match: le 32
+    armlab_spot_nat:
+      snat:
+        - saddr 10.254.0.0/30 daddr 172.17.20.0/24 oifname wan masquerade
+  pre_tasks:
+    - name: Load disposable router host variables
+      ansible.builtin.include_vars:
+        file: "../host_vars/{{ inventory_hostname }}.yml"
+  tasks:
+    - name: Extend isolated router models without replacing existing lab policy
+      ansible.builtin.set_fact:
+        armlab_spot_base_nat: "{{ foomuuri_nat | default({'snat': [], 'dnat': []}) }}"
+        foomuuri_networks: "{{ foomuuri_networks | combine(armlab_spot_foomuuri_networks, recursive=True) }}"
+        foomuuri_zone_policy: "{{ foomuuri_zone_policy | combine(armlab_spot_foomuuri_policy, recursive=True) }}"
+        frr_bgp: "{{ frr_bgp | combine(armlab_spot_frr, recursive=True) }}"
+        frr_prefix_list: "{{ frr_prefix_list | combine(armlab_spot_prefix_lists, recursive=True) }}"
+    - name: Add the exact worker-to-ArmLab return-path NAT rule
+      ansible.builtin.set_fact:
+        foomuuri_nat:
+          snat: "{{ armlab_spot_base_nat.snat | default([]) + armlab_spot_nat.snat }}"
+          dnat: "{{ armlab_spot_base_nat.dnat | default([]) }}"
+    - name: Verify the disposable NAT model contains the worker return path
+      ansible.builtin.assert:
+        that:
+          - "'saddr 10.254.0.0/30 daddr 172.17.20.0/24 oifname wan masquerade' in foomuuri_nat.snat"
+    - name: Install WireGuard tools on the disposable router
+      ansible.builtin.apt:
+        name: wireguard-tools
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Create WireGuard key directory
+      ansible.builtin.file:
+        path: /etc/wireguard/armlab-spot
+        state: directory
+        mode: '0700'
+    - name: Generate virtual-router WireGuard key once
+      ansible.builtin.shell: wg genkey > /etc/wireguard/armlab-spot/private.key
+      args:
+        creates: /etc/wireguard/armlab-spot/private.key
+      no_log: true
+    - name: Read virtual-router WireGuard private key
+      ansible.builtin.slurp:
+        src: /etc/wireguard/armlab-spot/private.key
+      register: armlab_spot_router_private_key
+      no_log: true
+    - name: Derive virtual-router WireGuard public key
+      ansible.builtin.shell: >-
+        printf '%s' '{{ armlab_spot_router_private_key.content | b64decode | trim }}' | wg pubkey
+      register: armlab_spot_router_public_key
+      changed_when: false
+      no_log: true
+    - name: Store virtual-router public key for the worker bootstrap
+      ansible.builtin.copy:
+        dest: /etc/wireguard/armlab-spot/public.key
+        mode: '0644'
+        content: "{{ armlab_spot_router_public_key.stdout | trim }}\n"
+    - name: Render WireGuard with FRR-owned routes
+      ansible.builtin.copy:
+        dest: /etc/wireguard/{{ armlab_spot_router_interface }}.conf
+        mode: '0600'
+        content: |
+          [Interface]
+          Address = {{ armlab_spot_router_address }}
+          ListenPort = 51820
+          PrivateKey = {{ armlab_spot_router_private_key.content | b64decode | trim }}
+          Table = off
+
+          [Peer]
+          PublicKey = {{ armlab_spot_worker_public_key }}
+          Endpoint = {{ armlab_spot_worker_endpoint }}:51820
+          AllowedIPs = {{ armlab_spot_worker_address }}, {{ armlab_spot_service_vip }}
+          PersistentKeepalive = 25
+      no_log: true
+    - name: Enable WireGuard transport
+      ansible.builtin.systemd:
+        name: wg-quick@{{ armlab_spot_router_interface }}
+        enabled: true
+        state: restarted
+        daemon_reload: true
+    - name: Apply FRR to the disposable router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.frr
+    - name: Flush FRR handlers after initial Spot bridge configuration
+      ansible.builtin.meta: flush_handlers
+    - name: Apply Foomuuri to the disposable router
+      ansible.builtin.import_role:
+        name: lanefu.clammy.foomuuri
+    - name: Ensure the exact worker API return NAT is present in Foomuuri
+      ansible.builtin.lineinfile:
+        path: /etc/foomuuri/nat.conf
+        insertafter: '^snat\\s+\\{$'
+        regexp: '^saddr 10\\.254\\.0\\.0/30 daddr 172\\.17\\.20\\.0/24 oifname wan masquerade$'
+        line: saddr 10.254.0.0/30 daddr 172.17.20.0/24 oifname wan masquerade
+        create: false
+      register: armlab_spot_nat_file
+    - name: Validate and reload the disposable Foomuuri policy
+      ansible.builtin.command: foomuuri check
+      changed_when: false
+      when: armlab_spot_nat_file.changed
+    - name: Reload the disposable Foomuuri policy
+      ansible.builtin.systemd:
+        name: foomuuri
+        state: reloaded
+      when: armlab_spot_nat_file.changed
+    - name: Flush routing and firewall handlers
+      ansible.builtin.meta: flush_handlers
+    - name: Verify the WireGuard interface is up
+      ansible.builtin.command: wg show {{ armlab_spot_router_interface }}
+      changed_when: false
+    - name: Verify the worker BGP session is established
+      ansible.builtin.command: vtysh -c 'show ip bgp summary'
+      register: armlab_spot_bgp_summary
+      changed_when: false
+      failed_when: "'10.254.0.2' not in armlab_spot_bgp_summary.stdout"

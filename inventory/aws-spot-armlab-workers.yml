@@ -1,0 +1,3 @@
+# Optional dynamic inventory marker. Combine with the EMPIRE Spot inventory.
+purpose_armlab_worker:
+  hosts: {}
