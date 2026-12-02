@@ -762,6 +762,11 @@ dnsmasq_dhcp_host_reservations:
       # - "02:11:32:20:6f:58" # synology VM
       - "00:e0:4c:68:00:0b"
     lease_time: 4h
+  - name: nasjank-1
+    address: 172.17.20.11
+    mac_address:
+      - "e2:62:d1:1d:08:38"
+    lease_time: 4h
 
 dnsmasq_static_addresses:
   - name: apc.angrybear.com
@@ -818,6 +823,10 @@ dnsmasq_static_addresses:
     address: 172.17.20.30
   - name: registry.angrybear.com
     address: 172.17.20.30
+
+dnsmasq_cnames:
+  - alias: nasjank-1.home.angrybear.com
+    target: nasjank-1.angrybear.com
 
 frr_use_upstream_repo_debian: false
 frr_apt_version: frr-stable
