@@ -2,6 +2,11 @@
     - example_routers
 
   pre_tasks:
+    - name: Reset the SSH connection before applying the home overlay
+      ansible.builtin.meta: reset_connection
+      tags:
+        - always
+
     - name: Load repo-root host vars for the home overlay
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../host_vars/{{ inventory_hostname }}.yml"
