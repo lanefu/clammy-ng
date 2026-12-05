@@ -32,6 +32,23 @@ ansible-playbook -b home.yml --limit clammy-ng --tags unbound
 ansible-playbook -b home.yml --limit clammy-ng --tags troubleshooting
 ```
 
+## Home-router Friendnet WireGuard
+
+The standalone `crappy_wg.yml` playbook is not included by `home.yml`.
+For the startup-readiness policy and Friendnet-only peer config, use its narrow
+tags and limit the run to `clammy-ng`:
+
+```bash
+source venv/bin/activate
+ansible-playbook -b crappy_wg.yml --limit clammy-ng \
+  --tags wireguard-readiness,wireguard-friendnet-config
+```
+
+These tags do not render `wg0` or `lanecloud0`. The broader `wireguard` / `wg`
+tags render all three tunnel configs. Friendnet startup waits for WAN IPv4 and
+DNS resolution of hostname-based peer endpoints; IP-literal endpoints are
+skipped by the helper.
+
 ## ArmLab BGP Notes
 
 - `host_vars/clammy-ng.yml` is the router source of truth for DNS, firewall,
