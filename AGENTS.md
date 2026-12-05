@@ -113,7 +113,8 @@ Passwordless `sudo` is available for the `lane` user on the router.
 Recent tuning on `clammy-ng` and the reference `nanopi-r5s` host vars:
 
 - `serve-expired` enabled in Unbound
-- RPZ query logging disabled
+- The home router logs RPZ matches for the Multi Light and medium Threat
+  Intelligence feeds. The reference host has RPZ query logging disabled.
 - explicit Unbound cache sizing added
 - extended statistics enabled
 

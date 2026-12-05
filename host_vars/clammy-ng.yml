@@ -592,12 +592,21 @@ unbound_module_config: "respip validator iterator"
 unbound_rpz_zones:
   - name: multi-light.rpz
     url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/light.txt
-    rpz-log: "no"
+    rpz-log: "yes"
     rpz-log-name: dns_blocklist_multi_light
-  - name: tif.rpz
-    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/tif.txt
-    rpz-log: "no"
-    rpz-log-name: dns_blocklist_tif
+  - name: tif-medium.rpz
+    url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/tif.medium.txt
+    rpz-log: "yes"
+    rpz-log-name: dns_blocklist_tif_medium
+  # Full-size alternative; use these instead of tif-medium.rpz.
+  # - name: tif-1.rpz
+  #   url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/tif-1.txt
+  #   rpz-log: "no"
+  #   rpz-log-name: dns_blocklist_tif_1
+  # - name: tif-2.rpz
+  #   url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/tif-2.txt
+  #   rpz-log: "no"
+  #   rpz-log-name: dns_blocklist_tif_2
   # - name: ultimate.rpz.angrybear.com
   #   url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/rpz/ultimate.txt
   #   rpz-log: 'yes'
