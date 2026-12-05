@@ -909,6 +909,11 @@ frr_prefix_list:
       prefix: 192.168.103.0/24
     20 permit:
       prefix: 192.168.102.0/24
+    30 permit:
+      prefix: >-
+        {{ (lookup('file', inventory_dir ~ '/../vars/aws_spot_bgp.yml') | from_yaml).bgp_wireguard_spot_service_address }}/32
+    40 permit:
+      prefix: 10.254.0.0/30
     99 deny:
       prefix: 0.0.0.0/0
       match: le 32

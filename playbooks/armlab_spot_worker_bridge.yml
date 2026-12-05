@@ -24,6 +24,8 @@
 
 - name: Configure the disposable ArmLab Spot virtual router
   hosts: router_lab_experiment
+  vars_files:
+    - ../vars/aws_spot_bgp.yml
   become: true
   gather_facts: true
   any_errors_fatal: true

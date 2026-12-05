@@ -1,0 +1,2 @@
+# Stable service address advertised by disposable AWS Spot BGP peers.
+bgp_wireguard_spot_service_address: 10.250.100.1

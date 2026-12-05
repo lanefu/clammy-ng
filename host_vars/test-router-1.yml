@@ -210,6 +210,8 @@ frr_prefix_list:
       prefix: 10.254.0.0/30
     40 permit:
       prefix: 172.17.28.5/32
+    50 permit:
+      prefix: "{{ bgp_wireguard_spot_service_address }}/32"
     99 deny:
       prefix: 0.0.0.0/0
       match: le 32

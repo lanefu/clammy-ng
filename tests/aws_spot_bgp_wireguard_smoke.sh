@@ -9,7 +9,7 @@ export ANSIBLE_LOCAL_TEMP="${ANSIBLE_LOCAL_TEMP:-$runtime_root/tmp}"
 export ANSIBLE_REMOTE_TEMP=/tmp/ansible-remote
 export ANSIBLE_SSH_CONTROL_PATH_DIR="${ANSIBLE_SSH_CONTROL_PATH_DIR:-$runtime_root/cp}"
 export ANSIBLE_HOME="${ANSIBLE_HOME:-$runtime_root/home}"
-export ANSIBLE_COLLECTIONS_PATHS="${ANSIBLE_COLLECTIONS_PATHS:-$HOME/.clammy-ng-ansible/collections}"
+export ANSIBLE_COLLECTIONS_PATH="${ANSIBLE_COLLECTIONS_PATH:-${ANSIBLE_COLLECTIONS_PATHS:-$HOME/.clammy-ng-ansible/collections}}"
 export ANSIBLE_ROLES_PATH="${ANSIBLE_ROLES_PATH:-$HOME/.clammy-ng-ansible/roles:/usr/share/ansible/roles:/etc/ansible/roles}"
 ansible_playbook="${ANSIBLE_PLAYBOOK:-ansible-playbook}"
 "$ansible_playbook" -i inventory/router-experiment.yml -i inventory/aws-spot-bgp-wireguard.yml playbooks/aws_spot_bgp_wireguard.yml --syntax-check

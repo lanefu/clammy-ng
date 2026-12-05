@@ -6,6 +6,8 @@
   hosts:
     - router_lab_experiment
     - purpose_bgp_wireguard
+  vars_files:
+    - ../vars/aws_spot_bgp.yml
   become: true
   gather_facts: true
   any_errors_fatal: true
@@ -64,12 +66,15 @@
       ansible.builtin.set_fact:
         bgp_wireguard_public_key: "{{ bgp_wireguard_public_key_cmd.stdout }}"
     - name: Add Spot demonstration prefix
-      ansible.builtin.command: ip address replace 10.250.100.1/32 dev lo
+      ansible.builtin.command: >-
+        ip address replace {{ bgp_wireguard_spot_service_address }}/32 dev lo
       when: inventory_hostname in groups['purpose_bgp_wireguard']
 
 - name: Configure the experimental router
   tags: [router]
   hosts: router_lab_experiment
+  vars_files:
+    - ../vars/aws_spot_bgp.yml
   become: true
   gather_facts: false
   any_errors_fatal: true
@@ -92,34 +97,71 @@
               description: permit BGP over lab WireGuard
               rules:
                 - ping
+                - 'nft "tcp dport 22 accept"'
                 - 'nft "tcp dport 179 accept"'
           - any:
-              description: permit only the lab LAN prefix
+              description: permit exact lab and EMPIRE internal prefixes
               rules:
                 - 'nft "ip daddr 192.168.103.0/24 accept"'
+                - 'nft "ip daddr 172.17.16.0/20 accept"'
+                - 'nft "ip daddr 192.168.3.0/24 accept"'
+          - primary:
+              description: permit Spot-initiated traffic to selected home prefixes
+              rules:
+                - 'nft "ip daddr 172.17.16.0/20 accept"'
+                - 'nft "ip daddr 192.168.3.0/24 accept"'
+      primary:
+        to_zone:
+          - bg:
+              description: permit home transit SSH to the Spot builder
+              rules:
+                - >-
+                  nft "ip daddr {{ bgp_wireguard_spot_service_address }}/32 tcp dport 22 accept"
+                - >-
+                  nft "ip daddr 10.254.0.2/32 ct state established,related accept"
     bgp_wireguard_frr:
       asns:
         64513:
+          networks:
+            - 192.168.103.0/24
+            - 10.254.0.0/30
+            - 172.17.16.0/20
+            - 192.168.3.0/24
           neighbors:
             10.254.0.2:
               asn: 65001
               description: AWS Spot over WireGuard
               af_v4:
                 - activate
+                - prefix-list BGP_WG_ROUTER_IN in
                 - prefix-list BGP_WG_ROUTER_OUT out
     bgp_wireguard_prefix_lists:
-      BGP_WG_ROUTER_OUT:
+      BGP_WG_ROUTER_IN:
         10 permit:
-          prefix: 192.168.103.0/24
+          prefix: "{{ bgp_wireguard_spot_service_address }}/32"
         99 deny:
           prefix: 0.0.0.0/0
           match: le 32
+      BGP_WG_ROUTER_OUT:
+        10 permit:
+          prefix: 192.168.103.0/24
+        20 permit:
+          prefix: 172.17.16.0/20
+        30 permit:
+          prefix: 192.168.3.0/24
+        99 deny:
+          prefix: 0.0.0.0/0
+          match: le 32
+    bgp_wireguard_router_static_routes:
+      172.17.16.0/20: 192.168.101.1
+      192.168.3.0/24: 192.168.101.1
     frr_monitor: false
   tasks:
     - name: Extend lab Foomuuri and FRR models for the tunnel
       ansible.builtin.set_fact:
         foomuuri_networks: "{{ foomuuri_networks | combine(bgp_wireguard_foomuuri_networks, recursive=True) }}"
-        foomuuri_zone_policy: "{{ foomuuri_zone_policy | combine(bgp_wireguard_foomuuri_policy, recursive=True) }}"
+        foomuuri_zone_policy: "{{ foomuuri_zone_policy | combine(bgp_wireguard_foomuuri_policy, recursive=True, list_merge='append_rp') }}"
+        frr_static: "{{ (frr_static | default({})) | combine(bgp_wireguard_router_static_routes, recursive=True) }}"
         frr_bgp: "{{ frr_bgp | combine(bgp_wireguard_frr, recursive=True) }}"
         frr_prefix_list: "{{ frr_prefix_list | combine(bgp_wireguard_prefix_lists, recursive=True) }}"
     - name: Render router WireGuard config with automatic routes disabled
@@ -136,7 +178,7 @@
           [Peer]
           PublicKey = {{ hostvars[bgp_wireguard_spot_host].bgp_wireguard_public_key }}
           Endpoint = {{ hostvars[bgp_wireguard_spot_host].ansible_host }}:51820
-          AllowedIPs = 10.254.0.2/32, 10.250.100.1/32
+          AllowedIPs = 10.254.0.2/32, {{ bgp_wireguard_spot_service_address }}/32
           PersistentKeepalive = 25
       no_log: true
     - name: Enable router WireGuard service
@@ -169,6 +211,8 @@
 - name: Configure the AWS Spot peer
   tags: [spot]
   hosts: purpose_bgp_wireguard
+  vars_files:
+    - ../vars/aws_spot_bgp.yml
   become: true
   gather_facts: true
   any_errors_fatal: true
@@ -191,7 +235,7 @@
           log_neighbor_changes: true
           no_ebgp_requires_policy: true
           networks:
-            - 10.250.100.1/32
+            - "{{ bgp_wireguard_spot_service_address }}/32"
           neighbors:
             10.254.0.1:
               asn: 64513
@@ -202,7 +246,7 @@
     frr_prefix_list:
       BGP_WG_SPOT_OUT:
         10 permit:
-          prefix: 10.250.100.1/32
+          prefix: "{{ bgp_wireguard_spot_service_address }}/32"
         99 deny:
           prefix: 0.0.0.0/0
           match: le 32
@@ -232,8 +276,14 @@
                 - accept
       localhost:
         to_zone:
+          - bg:
+              description: permit Spot access to routed EMPIRE networks
+              rules:
+                - 'nft "ip daddr 10.254.0.1/32 tcp dport 179 accept"'
+                - 'nft "ip daddr 172.17.16.0/20 accept"'
+                - 'nft "ip daddr 192.168.3.0/24 accept"'
           - any:
-              description: permit Spot egress
+              description: permit public Spot egress
               rules:
                 - accept
       bg:
@@ -245,9 +295,11 @@
                 - 'nft "tcp dport 22 accept"'
                 - nft "tcp dport 179 accept"
           - any:
-              description: permit routed lab prefixes
+              description: permit routed lab and EMPIRE internal prefixes
               rules:
                 - nft "ip daddr 192.168.103.0/24 accept"
+                - nft "ip daddr 172.17.16.0/20 accept"
+                - nft "ip daddr 192.168.3.0/24 accept"
     foomuuri_nat:
       snat: []
       dnat: []
@@ -265,7 +317,7 @@
 
           [Peer]
           PublicKey = {{ hostvars['test-router-1'].bgp_wireguard_public_key }}
-          AllowedIPs = 10.254.0.1/32, 192.168.103.0/24
+          AllowedIPs = 10.254.0.1/32, 192.168.103.0/24, 172.17.16.0/20, 192.168.3.0/24
           PersistentKeepalive = 25
       no_log: true
     - name: Enable Spot WireGuard service
@@ -294,6 +346,11 @@
       register: spot_route_lookup
       changed_when: false
       failed_when: "'dev wg_bgp' not in spot_route_lookup.stdout"
+    - name: Verify the home management route is installed through WireGuard
+      ansible.builtin.command: ip route get 192.168.3.142
+      register: spot_home_route_lookup
+      changed_when: false
+      failed_when: "'dev wg_bgp' not in spot_home_route_lookup.stdout"
     - name: Show Spot route lookup toward the LAN client
       ansible.builtin.debug:
         var: spot_route_lookup.stdout_lines
@@ -301,7 +358,8 @@
       ansible.builtin.shell: "wg show wg_bgp latest-handshakes | awk 'NF >= 2 && $2 > 0 { found=1 } END { exit(found ? 0 : 1) }'"
       changed_when: false
     - name: Verify router learned the Spot demonstration prefix via BGP
-      ansible.builtin.command: vtysh -c 'show ip bgp 10.250.100.1/32'
+      ansible.builtin.command: >-
+        vtysh -c 'show ip bgp {{ bgp_wireguard_spot_service_address }}/32'
       delegate_to: test-router-1
       register: bgp_router_route
       changed_when: false
@@ -310,7 +368,8 @@
       ansible.builtin.debug:
         var: bgp_router_route.stdout_lines
     - name: Verify router can reach the Spot demonstration prefix
-      ansible.builtin.command: ping -c 3 -W 2 10.250.100.1
+      ansible.builtin.command: >-
+        ping -c 3 -W 2 {{ bgp_wireguard_spot_service_address }}
       delegate_to: test-router-1
       changed_when: false
     - name: Verify routed reachability to the experimental router LAN
@@ -342,13 +401,27 @@
     - name: Show Spot-to-LAN-client MTR evidence
       ansible.builtin.debug:
         var: spot_to_lan_mtr.stdout_lines
-    - name: Start Spot Foomuuri after the routing proof
+    - name: Keep guest Foomuuri stopped while router policy is the path boundary
       ansible.builtin.systemd:
         name: foomuuri
-        enabled: true
-        state: started
-      async: 10
-      poll: 0
-    - name: Allow the asynchronous firewall start to settle
-      ansible.builtin.pause:
-        seconds: 3
+        enabled: false
+        state: stopped
+    - name: Switch the Ansible endpoint to the routed Spot service address
+      ansible.builtin.set_fact:
+        ansible_host: "{{ bgp_wireguard_spot_service_address }}"
+    - name: Reset SSH after switching the Spot connection to the routed address
+      ansible.builtin.meta: reset_connection
+    - name: Verify home-facing TCP SSH reachability through the routed BGP prefix
+      ansible.builtin.wait_for:
+        host: "{{ bgp_wireguard_spot_service_address }}"
+        port: 22
+        connect_timeout: 5
+        timeout: 30
+      delegate_to: localhost
+      become: false
+    - name: Verify builder-originated TCP reaches home and returns over BGP
+      ansible.builtin.wait_for:
+        host: 192.168.3.142
+        port: 22
+        connect_timeout: 5
+        timeout: 30

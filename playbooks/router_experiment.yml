@@ -2,6 +2,8 @@
 # This stays separate from home.yml and targets only router_lab_experiment.
 - hosts:
     - router_lab_experiment
+  vars_files:
+    - ../vars/aws_spot_bgp.yml
 
   tasks:
     - name: load router experiment host vars explicitly
