@@ -4,11 +4,47 @@
   vars:
     example_var: "test"
   tasks:
+    - name: install WireGuard hostname endpoint DNS readiness helper
+      copy:
+        src: wg-endpoint-dns-wait.py
+        dest: /usr/local/sbin/wg-endpoint-dns-wait
+        mode: '0755'
+        owner: root
+        group: root
+      tags:
+        - wireguard-readiness
+        - wireguard
+        - wg
+
     - name: load wireguard secrets
       include_vars: wg_secrets.yml
       tags:
         - wireguard
         - wg
+
+    - name: read the existing Friendnet config securely
+      slurp:
+        src: /etc/wireguard/friendnet0.conf
+      register: wg_friendnet_live_config
+      no_log: true
+      tags:
+        - wireguard-friendnet-config
+
+    - name: render Friendnet config without touching other tunnels
+      template:
+        src: "wg_friendnet0.conf.j2"
+        dest: "/etc/wireguard/friendnet0.conf"
+        mode: '0600'
+        owner: root
+      vars:
+        wg_private_key: >-
+          {{ (wg_friendnet_live_config.content | b64decode)
+             | regex_findall('(?m)^PrivateKey\s*=\s*(\S+)\s*$') | first }}
+      no_log: true
+      tags:
+        - wireguard-friendnet-config
+      notify:
+        - "restart wg friendnet0"
 
     - name: render wireguard configs
       template:
@@ -39,6 +75,7 @@
         - friendnet0
         - wg0
       tags:
+        - wireguard-readiness
         - wireguard
         - wg
 
@@ -51,14 +88,24 @@
       loop:
         - friendnet0
         - wg0
-      register: wg_dns_wait_dropins
       tags:
+        - wireguard-readiness
         - wireguard
         - wg
       notify:
-        - "restart wg boot-order"
+        - "reload wg boot-order"
 
   handlers:
+    - name: "reload wg boot-order"
+      systemd_service:
+        daemon_reload: true
+
+    - name: "restart wg friendnet0"
+      systemd_service:
+        name: "wg-quick@friendnet0"
+        state: restarted
+        enabled: yes
+
     - name: "restart wg"
       systemd_service:
         name: "wg-quick@{{ item.item }}"
@@ -66,13 +113,3 @@
         enabled: yes
       loop:  "{{ wg_results.results }}"
       when: item is changed
-
-    - name: "restart wg boot-order"
-      systemd_service:
-        name: "wg-quick@{{ item.item }}"
-        state: restarted
-        enabled: yes
-        daemon_reload: true
-      loop: "{{ wg_dns_wait_dropins.results }}"
-      when: item is changed
-      

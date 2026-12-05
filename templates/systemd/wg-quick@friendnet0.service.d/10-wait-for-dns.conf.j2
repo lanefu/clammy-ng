@@ -1,4 +1,12 @@
 [Unit]
-# friendnet0 uses hostname endpoints, so wait for the local resolver stack.
-After=dnsmasq.service unbound.service
-Wants=dnsmasq.service unbound.service
+# WireGuard endpoint hostnames need the local recursive resolver and WAN.
+After=network-online.target dnsmasq.service unbound.service
+Wants=network-online.target dnsmasq.service unbound.service
+
+[Service]
+# The generic network-online target may be satisfied by another interface.
+ExecStartPre=/lib/systemd/systemd-networkd-wait-online --interface=wan:routable --ipv4 --timeout=120
+# Resolve only hostname endpoints from this interface's config; IP literals are skipped.
+ExecStartPre=/usr/bin/timeout 130 /usr/local/sbin/wg-endpoint-dns-wait /etc/wireguard/%i.conf
+Restart=on-failure
+RestartSec=30s
