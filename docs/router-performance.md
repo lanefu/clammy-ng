@@ -126,6 +126,16 @@ single-run loss/RTT and retransmit observations are not enough to justify a
 WAN tuning change. Collect repeated baselines, including a wired client for
 forwarded WAN and bond traffic, before any A/B.
 
+Hugh is one remote endpoint, not a representative sample of Fios transit. The
+public and tunnel tests share the same destination host and can still vary
+with Internet routing, remote load, and time of day. Treat the current loss,
+RTT, and retransmit results as path-specific smoke observations only. Before
+changing NIC settings, repeat the same capped tests at different times and,
+where an existing stable endpoint is available, include a second independent
+public target. Do not provision a new cloud host just to validate these
+settings. Keep endpoints, directions, stream counts, caps, and run duration
+consistent within each comparison.
+
 The kernel's 8/8 logical queue report is not a reason to tune eight WAN queues:
 read-only Astra review confirmed that the current driver exposes one hardware
 RX/TX channel, one RX ring, and `rx-0`/`tx-0` only. Keep XPS off and RPS off
