@@ -3,6 +3,16 @@ sysctl_base_extra_settings:
   "net.netfilter.nf_conntrack_udp_timeout": "60"
   "net.core.netdev_budget": "600"
 
+# Keep the measured router CPU curve in host inventory. The collection role
+# installs a boot-time unit; it does not switch the live governor during apply.
+router_cpu_performance_enabled: true
+router_cpu_performance_governor: ondemand
+router_cpu_performance_governor_settings:
+  up_threshold: 50
+  sampling_rate: 20000
+  sampling_down_factor: 10
+  io_is_busy: 1
+
 netplan_enabled: true
 netplan_apply: false
 netplan_packages:

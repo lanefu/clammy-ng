@@ -39,6 +39,19 @@
         - troubleshooting
         - ipv6
 
+    - name: Configure clammy-ng CPU performance at startup
+      ansible.builtin.import_role:
+        name: lanefu.clammy.cpu_performance
+      vars:
+        cpu_performance_enabled: "{{ router_cpu_performance_enabled | default(false) | bool }}"
+        cpu_performance_governor: "{{ router_cpu_performance_governor | default('ondemand') }}"
+        cpu_performance_governor_settings: "{{ router_cpu_performance_governor_settings | default({}) }}"
+      when: router_cpu_performance_enabled | default(false) | bool
+      tags:
+        - overlay
+        - performance
+        - cpu
+
     - name: Configure GPSD router add-on
       ansible.builtin.import_tasks: gpsd.yml
       when: router_gpsd_enabled | default(false) | bool
