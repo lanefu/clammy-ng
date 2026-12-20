@@ -168,6 +168,26 @@ verified closed. Repeat at another time and against an independent existing
 endpoint before drawing a stronger conclusion. The comparison was capped and
 does not establish behavior at gigabit saturation.
 
+Scarif (`193.29.62.208`) provides a second public route. A one-probe
+`traceroute -A` from clammy-ng showed both Hugh (`5.161.42.34`) and Scarif
+sharing Verizon `AS701` and NTT `AS2914` on the first visible hops. The paths
+then diverged: Hugh reached Hetzner `AS24940`, while Scarif reached `AS63473`.
+Some intermediate hops did not answer and one NTT hop returned an 83 ms probe
+while later hops and the destination were near 20–28 ms; do not interpret
+individual intermediate-hop response times as end-to-end delay.
+
+The same 3x 8-second, 250 Mbps, single-stream A/B was also run to Scarif with
+40 parallel pings per run. At 5000 usec, ping averages were 25.552, 25.545,
+and 25.656 ms; loss was 5%, 0%, and 0%. At 1000 usec, averages were 25.461,
+25.822, and 25.576 ms; loss was 2.5%, 2.5%, and 0%. The receiver reported
+249 Mbps throughout. Retransmits ranged from 3851 to 9455 at 5000 usec and
+1310 to 6377 at 1000 usec, too variable to assign to the local coalescing
+change from these short runs. There was no repeatable latency or goodput win.
+TX coalescing was restored to 5000 usec, and Scarif's temporary iperf3
+listener was stopped and verified closed. The 1000-usec setting remains an
+unpromising candidate; any future test should repeat across time windows and
+include wired-client forwarded traffic before a persistent change is proposed.
+
 ## Deployment boundary
 
 The CPU performance role was applied to clammy-ng with the CPU tag and its
