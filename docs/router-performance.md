@@ -129,6 +129,62 @@ adopted, add and verify role support for its native flowtable option while
 retaining compatibility with 0.27. Do not switch configuration syntax merely
 because the newer option exists upstream.
 
+### Flowtable review and follow-up
+
+A read-only Astra review on 2026-12-20 found the current software flowtable
+reasonable as a forwarding CPU optimization, with these boundaries:
+
+- WAN `fq_codel` is an egress queue and remains relevant to software
+  flowtable traffic. It is not a rate shaper, so this configuration is not
+  full SQM and should not be expected to control download-side bufferbloat.
+  The earlier qdisc snapshot had no drops or backlog; it is only a point-in-
+  time observation.
+- `flow add` is global and runs at forward priority 1 before Foomuuri zone
+  dispatch at priority 5. Initial packets continue through the ruleset, but
+  later flowtable hits bypass subsequent Netfilter hooks, including later
+  forward policy, logging, and counters. Native Foomuuri flowtable syntax
+  would not by itself change this ordering.
+- [Linux 5.13 and newer](https://docs.kernel.org/networking/nf_flowtable.html)
+  can resolve VLAN flowtable paths to their lower device. The current list
+  includes physical members, bond, and VLAN interfaces; some may be redundant.
+  Kernel documentation does not settle the best ingress list for this bond,
+  so keep the list until VLAN forwarding and LACP member/failover cases are
+  validated in the router lab.
+- The 2x1GbE [802.3ad bond](https://docs.kernel.org/networking/bonding.html)
+  distributes flows using its hash; one flow cannot combine both members. Use
+  multiple flows and inspect member counters when measuring it. WireGuard is
+  not in the list and flowtable software does not accelerate its encryption.
+- Keep the 1452 MSS clamp separate from flowtable experiments. The value is
+  broad, while WAN MTU is 1500 and PPPoE was not observed; investigate PMTU
+  failures before changing it. Check any Foomuuri `mss pmtu` option against
+  installed 0.27 before considering migration.
+
+Hardware flowtable offload is a separate kernel/driver capability enabled
+with `flags offload`; it is not the same as TSO/GSO/GRO. The managed
+`network_tuning` profile applies TSO/GSO/GRO off on WAN and both LAN members,
+including at startup; earlier tests favored keeping those settings disabled.
+Do not change them as part of flowtable work. The live drivers are
+`rk_gmac-dwmac` for WAN and `r8169` for both LAN members. The running kernel
+config includes `NF_FLOW_TABLE` and `NFT_FLOW_OFFLOAD`, but the current
+flowtable has no hardware offload flag. The upstream [r8169
+driver](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/realtek/r8169_main.c)
+and [stmmac
+driver](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/stmicro/stmmac/stmmac_tc.c)
+sources do not show `TC_SETUP_FT` support, which is required to program
+hardware flow entries. Treat hardware flow offload as unsupported for this
+router unless the exact deployed driver proves otherwise; do not add
+`flags offload` as a speculative tuning change. The kernel distinguishes
+software `[OFFLOAD]` conntrack entries from hardware `[HW_OFFLOAD]` entries in
+its [flowtable documentation](https://docs.kernel.org/networking/nf_flowtable.html).
+
+The next useful experiment is an on/off flowtable comparison using forwarded
+LAN-to-WAN traffic, not router-originated iperf. Keep client, endpoint,
+duration, flow count, and offered load consistent. Record goodput, latency,
+per-core softirq, retransmits, qdisc counters, and conntrack offload state.
+Include multi-flow bond traffic and VLAN traffic. Change eligibility scope or
+the flowtable device list only after those results and router-lab policy tests
+support it.
+
 ## Incremental review and measurements
 
 A read-only Astra review treats the settings above as the baseline and
