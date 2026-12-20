@@ -666,10 +666,7 @@ dnsmasq_custom_domains:
 dnsmasq_dhcp_options:
   - option: ntp-server
     value:
-      - 216.66.48.42
-      - 23.141.40.123
-      - 108.61.73.244
-      - 44.4.53.2
+      - "{{ foomuuri_networks.bond0.address }}"
 
 dnsmasq_dhcp_scopes:
   - interface: "{{ foomuuri_networks.bond0.interface }}"

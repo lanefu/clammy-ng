@@ -57,6 +57,20 @@ Chrony and sets both service user and group to `_chrony`. This makes privileged
 commands such as `chronyc serverstats` available again while preserving the
 role's dynamic-user defaults for other hosts.
 
+## Internal NTP clients
+
+DHCP option 42 advertises `192.168.3.1`, the router's internal address, to all
+configured DHCP scopes. That address reaches Chrony from the other routed
+internal VLANs as well. Chrony's `allow` rules cover the private internal
+address ranges.
+
+Foomuuri already permits internal NTP to the router: user, server, DMZ, test,
+and gateway zones have permissive internal policies, while the restricted IoT,
+Intranet-of-Things, and Armbian-test zones explicitly allow UDP/123. WAN to
+router policy does not allow NTP. `chronyc clients` has shown the NAS and
+Sonoff clients reaching Chrony, confirming the service and internal path are
+working. DHCP clients adopt the new server as they renew their leases.
+
 ## Checks
 
 ```sh
