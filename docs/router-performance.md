@@ -55,6 +55,42 @@ Foomuuri flow offload stays a later, separate stage. Existing
 `/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
 forwarding-rule evaluation.
 
+## Incremental review and measurements
+
+A read-only Astra review treats the settings above as the baseline and
+recommends changing one variable only when repeatable measurements support it:
+
+- **WAN:** keep the 1024/1024 rings, `fq_codel`, and queue length unless
+  counters or tests show drops or backlog. If loaded latency or transmit
+  completion delay remains a problem, compare TX coalescing at 1000 usec, then
+  250 usec, one step per run. Each reduction can lower moderation delay but
+  costs more interrupt and softirq work on the A55 CPUs. Do not jump to 30
+  usec. Consider a smaller TX ring only if tests show a queueing problem.
+- **LAN members:** keep the 256/256 rings, offload state, and CPU2/CPU1 IRQ
+  split while results remain good. The live RTL8125 devices did not report
+  coalescing controls, so do not try to tune them. If LAN workloads prove CPU
+  bound, evaluate one of GRO, GSO, or TSO at a time on the affected member.
+- **Bond:** keep 802.3ad and `layer2` hashing. A single flow between one host
+  pair will not use both members; use parallel flows and multiple host pairs
+  to judge distribution. Consider another hash policy only if member counters
+  show sustained imbalance under diverse traffic and the switch behavior is
+  verified.
+- **CPU and IRQs:** preserve the WAN IRQs on CPU3 and LAN IRQs on CPU2/CPU1 as
+  the baseline. Consider distributing independent WAN IRQs only if CPU3 is
+  saturated, another core has headroom, and the queue-to-IRQ mapping supports
+  it. Avoid blanket RPS/XPS changes without evidence.
+- **Host TCP:** preserve BBR absent workload evidence for a change.
+
+Use repeatable baselines before any A/B: three unloaded and loaded bufferbloat
+runs; WireGuard iperf3 at one and several parallel streams in both directions;
+and LACP single-stream, parallel-stream, and multiple-host-pair runs. Keep the
+client, path, and load consistent. Compare latency percentiles and goodput with
+per-core/softirq load, softnet drops/time-squeeze, qdisc drops/backlog, NIC
+counters, and per-member byte counters. Change one setting per run and revert
+if the gain is within run-to-run noise or CPU cost and drops worsen. Use
+`mpstat` only if it is already installed; the `/proc` counters can provide the
+core/softirq evidence without adding a permanent package to the router.
+
 These are candidate paths, not a declaration that every script command should
 be retained. Benchmark each group against a captured baseline before selecting
 its desired values.
