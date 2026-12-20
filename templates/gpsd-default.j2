@@ -1,0 +1,6 @@
+# Managed by Ansible. Set devices in host_vars/clammy-ng.yml.
+START_DAEMON="true"
+GPSD_OPTIONS="-n"
+DEVICES="{{ router_gpsd_devices | join(' ') }}"
+USBAUTO="false"
+GPSD_SOCKET="/var/run/gpsd.sock"

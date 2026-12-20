@@ -110,7 +110,7 @@
         - firewall
     - name: Install chrony ntp server
       import_role:
-        name: frzk.chrony
+        name: lanefu.clammy.chrony
       tags:
         - ntp
         - chrony

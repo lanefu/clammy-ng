@@ -108,6 +108,8 @@ ansible-galaxy install -r requirements-clammy-ng.yml
   roles.
 - See the [nanopi-r5s host var](host_vars/nanopi-r5s.yml) for configuration
   example of all functionality.
+- Home-router USB GPS and Chrony constraints and operating checks are in
+  [`docs/chrony-gps.md`](docs/chrony-gps.md).
 
 ## Router experiments
 

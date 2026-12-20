@@ -1,0 +1,50 @@
+---
+- name: Install GPSD
+  ansible.builtin.apt:
+    name:
+      - gpsd
+      - gpsd-clients
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+  tags:
+    - gpsd
+
+- name: Configure GPSD devices and start-on-demand behavior
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../../templates/gpsd-default.j2"
+    dest: /etc/default/gpsd
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart gpsd
+  tags:
+    - gpsd
+
+- name: Enable and start GPSD socket
+  ansible.builtin.systemd:
+    name: gpsd.socket
+    enabled: true
+    state: started
+  become: true
+  tags:
+    - gpsd
+
+- name: Enable and start GPSD daemon
+  ansible.builtin.systemd:
+    name: gpsd.service
+    enabled: true
+    state: started
+  become: true
+  tags:
+    - gpsd
+
+- name: Remove experimental Chrony GPSD override
+  ansible.builtin.file:
+    path: /etc/systemd/system/chrony.service.d/20-gpsd-refclock.conf
+    state: absent
+  become: true
+  tags:
+    - gpsd

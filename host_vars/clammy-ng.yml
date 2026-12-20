@@ -492,10 +492,29 @@ chrony_ntp_pools:
   - 1.us.pool.ntp.org iburst maxpoll 10
   - 2.us.pool.ntp.org iburst maxpoll 10
   - 3.us.pool.ntp.org iburst maxpoll 10
+chrony_ntp_servers:
+  # Hurricane Electric's documented public NTP server in New York City.
+  - clock.nyc.he.net iburst maxpoll 10 prefer
+# Debian's chronyd expects its command socket directory to be owned by the
+# package account. DynamicUser creates a private UID and disables that socket.
+chrony_systemd_dynamic_user: false
+chrony_systemd_user: _chrony
+chrony_systemd_group: _chrony
 chrony_allow:
   - 10.0.0.0/8
   - 192.168.0.0/16
   - 172.16.0.0/12
+# SHM 0 is USB NMEA only; keep the network sources preferred and GPS as fallback.
+chrony_refclocks:
+  - "SHM 0 refid GPS poll 4 dpoll 0 precision 1e-1 offset 0.062603 delay 0.2"
+chrony_systemd_extra_ambient_capabilities:
+  - CAP_IPC_OWNER
+
+# Home-router GPSD add-on. The attached u-blox receiver currently enumerates
+# as ttyACM0; use the by-id link if this path changes after reconnecting.
+router_gpsd_enabled: true
+router_gpsd_devices:
+  - /dev/ttyACM0
 
 wireguard_remote_access:
   interface: wg_ra

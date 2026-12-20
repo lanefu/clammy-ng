@@ -39,6 +39,13 @@
         - troubleshooting
         - ipv6
 
+    - name: Configure GPSD router add-on
+      ansible.builtin.import_tasks: gpsd.yml
+      when: router_gpsd_enabled | default(false) | bool
+      tags:
+        - overlay
+        - gpsd
+
     - name: Install router firewall LGTM forwarding config
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../../templates/rsyslog.d/50-router-firewall-lgtm.conf.j2"
@@ -139,6 +146,15 @@
       tags:
         - overlay
         - router-firewall-lgtm
+
+    - name: Restart gpsd
+      ansible.builtin.systemd:
+        name: gpsd
+        state: restarted
+      become: true
+      tags:
+        - overlay
+        - gpsd
 
     - name: Reload systemd and restart unbound
       ansible.builtin.systemd:
