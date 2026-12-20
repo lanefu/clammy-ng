@@ -34,15 +34,19 @@ policy apply. They are the current measured baseline, not proposed replacements.
 | Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
 | Host TCP | Congestion control `bbr` | This is host-wide TCP behavior, not a WAN-only knob. |
 
-Current scope for Ansible design:
+Managed profile on clammy-ng:
 
-- Keep WAN-only qdisc, queue length, ring, and supported coalescing settings in
-  a WAN profile.
-- Keep `lan1` and `lan2` offload and IRQ settings per physical bond member.
-  Their current rings are already at the driver maximum, and they do not report
-  coalescing controls.
-- Keep `bond0` LACP and hash configuration in NetPlan. Keep BBR in the
-  host-wide TCP settings.
+- The opt-in `lanefu.clammy.network_tuning` role manages the verified WAN
+  rings, offloads, 5000 usec TX coalescing, `fq_codel`, and txqueuelen 1000,
+  plus the LAN-member rings and offloads. The role is enabled only for
+  clammy-ng and applies through the `network-tuning` tag.
+- RX coalescing is deliberately unmanaged because its readback varied without
+  a write. The tested 30 usec value is not part of the profile.
+- The WAN and each LAN member have separate settings. `bond0` LACP and hash
+  configuration remain in NetPlan.
+- BBR is persisted by the overlay's separate `tcp-performance` task in
+  `/etc/sysctl.d/90-router-tcp-performance.conf`. It is kept out of the general
+  sysctl extras so a narrow BBR apply does not also change unrelated sysctls.
 - Do not change the current baseline until a candidate shows a measurable
   benefit under its relevant workload and a rollback value is recorded.
 
@@ -76,6 +80,14 @@ The role is opt-in and leaves `irqbalance` untouched by default. clammy-ng
 explicitly sets `router_irq_affinity_disable_irqbalance: true` because it also
 opts into the measured pinning profile. Other hosts keep their normal
 irqbalance behavior unless they opt into both the role and this setting.
+
+The network tuning role and BBR overlay task were applied independently with
+their dedicated tags on 2026-12-20. The network service completed successfully;
+live readback confirmed the configured ring sizes, disabled TSO/GSO/GRO,
+5000-usec WAN TX coalescing, `fq_codel`, and WAN txqueuelen 1000. No reboot or
+network service restart was used. The general `sysctl` tag was not applied as
+its check mode showed it would also change existing martian logging,
+conntrack, and `netdev_budget` values outside this profile.
 
 Foomuuri flow offload stays a later, separate stage. Existing
 `/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later

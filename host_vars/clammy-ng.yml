@@ -3,6 +3,10 @@ sysctl_base_extra_settings:
   "net.netfilter.nf_conntrack_udp_timeout": "60"
   "net.core.netdev_budget": "600"
 
+# Persist the already-confirmed host TCP congestion control independently of
+# the general sysctl role, which also manages unrelated router defaults.
+router_tcp_congestion_control: bbr
+
 # Keep the measured router CPU curve in host inventory. An Ansible apply
 # starts the oneshot to enforce it now and enables it for future boots.
 router_cpu_performance_enabled: true
@@ -21,6 +25,23 @@ router_irq_affinity_devices:
   lan1: "2"
   lan2: "1"
 router_irq_affinity_disable_irqbalance: true
+
+# Preserve the confirmed WAN and LAN-member settings without applying the
+# unproven 30 usec coalescing value from the old manual script.
+router_network_tuning_enabled: true
+router_network_tuning_interfaces:
+  wan:
+    rings: { rx: 1024, tx: 1024 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
+    coalesce: { tx_usecs: 5000 }
+    qdisc: fq_codel
+    txqueuelen: 1000
+  lan1:
+    rings: { rx: 256, tx: 256 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
+  lan2:
+    rings: { rx: 256, tx: 256 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
 
 netplan_enabled: true
 netplan_apply: false
