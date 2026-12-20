@@ -20,6 +20,7 @@ router_irq_affinity_devices:
   wan: "3"
   lan1: "2"
   lan2: "1"
+router_irq_affinity_disable_irqbalance: true
 
 netplan_enabled: true
 netplan_apply: false

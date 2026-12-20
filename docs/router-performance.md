@@ -28,7 +28,7 @@ policy apply. They are the current measured baseline, not proposed replacements.
 
 | Device/scope | Live baseline | Evidence and implication |
 | --- | --- | --- |
-| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; current `ethtool -c` readback RX/TX 237/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. An earlier snapshot recorded RX 249; verify driver readback and persistence before encoding an RX value. |
+| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; latest `ethtool -c` readback RX/TX 233/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. RX readback varied between 233, 237, and 249 without an RX write in the recent A/B; resolve before encoding an RX value. |
 | LAN member `lan1` | PCI `0000:01:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 86 pinned to CPU2 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | LAN member `lan2` | PCI `0001:11:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 101 pinned to CPU1 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
@@ -56,10 +56,10 @@ successful exit is not proof that each requested value was accepted. The LAN
 devices do not expose coalescing controls.
 
 The WAN TX A/B at 1000 usec did not show a repeatable latency benefit, so TX
-was restored to 5000 usec. Current readback is RX 237/TX 5000 usec; an earlier
-snapshot recorded RX 249. Do not persist 30 usec or a shared WAN/LAN coalescing
-value based on the script. Reconcile RX readback separately before choosing a
-managed value.
+was restored to 5000 usec. RX readbacks of 233, 237, and 249 usec were observed
+at different times without an RX coalescing write during the tests. Do not
+persist 30 usec or a shared WAN/LAN coalescing value based on the script.
+Reconcile RX readback separately before choosing a managed value.
 
 The CPU Ansible role intentionally manages only CPU policy. A separate opt-in
 `lanefu.clammy.irq_affinity` role now preserves the measured IRQ split: it
@@ -71,6 +71,11 @@ IRQ 86 on CPU2, and LAN IRQ 101 on CPU1; the service result was successful.
 `irqbalance` is now disabled and inactive. Boot-time execution is configured
 and enabled but has not yet been observed across a reboot. No IRQ CPU
 placement was changed from the pre-apply state.
+
+The role is opt-in and leaves `irqbalance` untouched by default. clammy-ng
+explicitly sets `router_irq_affinity_disable_irqbalance: true` because it also
+opts into the measured pinning profile. Other hosts keep their normal
+irqbalance behavior unless they opt into both the role and this setting.
 
 Foomuuri flow offload stays a later, separate stage. Existing
 `/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
@@ -204,8 +209,9 @@ and 25.656 ms; loss was 5%, 0%, and 0%. At 1000 usec, averages were 25.461,
 change from these short runs. There was no repeatable latency or goodput win.
 TX coalescing was restored to 5000 usec, and Scarif's temporary iperf3
 listener was stopped and verified closed. The 1000-usec setting remains an
-unpromising candidate; any future test should repeat across time windows and
-include wired-client forwarded traffic before a persistent change is proposed.
+unpromising candidate. The wired Ronny follow-up below covers forwarded traffic
+at a 100 Mbps cap; another time window and a carefully bounded higher cap would
+be needed before proposing a persistent coalescing change.
 
 One forwarded-path A/B was also run from the workstation at
 `192.168.3.177`, which routed through `192.168.3.1` over Wi-Fi (`en0`). At a
@@ -214,9 +220,32 @@ One forwarded-path A/B was also run from the workstation at
 gateway RTT averages varied from 3.34 to 4.83 ms and maxima reached 33.6 ms;
 Scarif RTT averages varied from 27.1 to 31.0 ms and maxima reached 47.8 ms.
 The Wi-Fi access path and this run-to-run spread make the comparison
-inconclusive. This confirms the forwarded path can be exercised, but a wired
-client is still needed for useful WAN/LACP tuning evidence. TX coalescing was
-restored to 5000 usec and Scarif's temporary iperf3 listener was stopped.
+inconclusive. TX coalescing was restored to 5000 usec. The wired Ronny test
+below provides a follow-up without the Wi-Fi bottleneck.
+
+### Wired Ronny forwarding check
+
+On 2026-12-20, `ronny-1` sent single-stream TCP tests through clammy-ng to
+Hugh and Scarif. Its physical uplink was 1 Gbps full duplex and its route to
+both public targets used gateway `172.17.20.1`; this exercises the router's
+LAN forwarding path as well as WAN egress. Each run used an 8-second 100 Mbps
+cap with 32 parallel pings at 250 ms to the router gateway and test endpoint.
+
+| Target | TX coalescing | Receiver goodput | Endpoint ping avg | Gateway ping avg | TCP retransmits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hugh | 5000 usec | 99.7–100 Mbps | 7.75–7.93 ms | 0.40–0.45 ms | 33–117 |
+| Hugh | 1000 usec | 99.9–100 Mbps | 7.41–7.75 ms | 0.40–0.44 ms | 47–183 |
+| Scarif | 5000 usec | 92.6–99.8 Mbps | 25.12–26.46 ms | 0.40–0.47 ms | 64–197 |
+| Scarif | 1000 usec | 99.8 Mbps | 26.00–26.30 ms | 0.39–0.43 ms | 0–148 |
+
+All pings had zero loss. The small Hugh average RTT decrease did not repeat on
+Scarif, and the TCP retransmission ranges overlap heavily. Scarif goodput also
+varied in one baseline run. The wired test confirms the LAN forwarding path
+works at the cap and removes Wi-Fi as the bottleneck, but 100 Mbps is far below
+the WAN rate and these results do not establish a coalescing win. TX was
+restored to 5000 usec; temporary iperf3 listeners on both endpoints were
+stopped and verified closed. Higher-load bufferbloat testing remains a
+separate, deliberately bounded experiment.
 
 ## Deployment boundary
 

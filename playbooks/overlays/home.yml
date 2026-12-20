@@ -58,6 +58,7 @@
       vars:
         irq_affinity_enabled: "{{ router_irq_affinity_enabled | default(false) | bool }}"
         irq_affinity_devices: "{{ router_irq_affinity_devices | default({}) }}"
+        irq_affinity_disable_irqbalance: "{{ router_irq_affinity_disable_irqbalance | default(false) | bool }}"
       when: router_irq_affinity_enabled | default(false) | bool
       tags:
         - overlay
