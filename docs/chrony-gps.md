@@ -1,8 +1,14 @@
 # Router GPS time source
 
-The home router has a u-blox 7 USB receiver at `/dev/ttyACM0`. GPSD runs on
-the host (not in a container), reads it continuously with `-n`, and exports
-NMEA time through System V shared memory to Chrony's SHM refclock.
+The home router has a u-blox 7 USB receiver, mapped by udev to
+`/dev/gps-ublox7`. GPSD runs on the host (not in a container), reads it
+continuously with `-n`, and exports NMEA time through System V shared memory to
+Chrony's SHM refclock.
+
+The receiver reports USB vendor/product IDs `1546:01a7`, but no unique
+hardware serial. The udev rule matches that model and gives it a stable name;
+do not attach another identical receiver expecting the rule to distinguish
+the physical units.
 
 ## Accuracy limits and policy
 
@@ -63,7 +69,7 @@ chronyc serverstats
 chronyc clients
 ```
 
-`gpspipe` should show the `/dev/ttyACM0` device with `mode: 3`. In
+`gpspipe` should show the `/dev/gps-ublox7` device with `mode: 3`. In
 `chronyc sources -v`, a network source should remain `^*`; GPS should have a
 nonzero Reach once samples arrive, and its residual should remain visible for
 comparison. A GPS offset around tens of milliseconds is expected for this

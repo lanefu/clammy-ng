@@ -11,6 +11,53 @@
   tags:
     - gpsd
 
+- name: Install u-blox GPS udev rule
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../files/99-gps-ublox7.rules"
+    dest: /etc/udev/rules.d/99-gps-ublox7.rules
+    owner: root
+    group: root
+    mode: "0644"
+  register: router_gps_udev_rule
+  become: true
+  tags:
+    - gpsd
+
+- name: Reload udev rules for the GPS device
+  ansible.builtin.command:
+    argv:
+      - udevadm
+      - control
+      - --reload-rules
+  when: router_gps_udev_rule is changed
+  changed_when: false
+  become: true
+  tags:
+    - gpsd
+
+- name: Apply the udev rule to the connected GPS device
+  ansible.builtin.command:
+    argv:
+      - udevadm
+      - trigger
+      - --action=add
+      - --subsystem-match=tty
+      - --sysname-match=ttyACM0
+  when: router_gps_udev_rule is changed
+  changed_when: false
+  become: true
+  tags:
+    - gpsd
+
+- name: Wait for the persistent GPS device name
+  ansible.builtin.wait_for:
+    path: /dev/gps-ublox7
+    state: present
+    timeout: 10
+  become: true
+  tags:
+    - gpsd
+
 - name: Configure GPSD devices and start-on-demand behavior
   ansible.builtin.template:
     src: "{{ playbook_dir }}/../../templates/gpsd-default.j2"

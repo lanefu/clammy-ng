@@ -1,0 +1,2 @@
+# u-blox 7 USB CDC ACM receiver (VID 1546, PID 01a7).
+SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", ATTRS{idVendor}=="1546", ATTRS{idProduct}=="01a7", SYMLINK+="gps-ublox7"

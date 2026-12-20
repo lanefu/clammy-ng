@@ -510,11 +510,10 @@ chrony_refclocks:
 chrony_systemd_extra_ambient_capabilities:
   - CAP_IPC_OWNER
 
-# Home-router GPSD add-on. The attached u-blox receiver currently enumerates
-# as ttyACM0; use the by-id link if this path changes after reconnecting.
+# Home-router GPSD add-on. udev maps the u-blox 7 USB IDs to /dev/gps-ublox7.
 router_gpsd_enabled: true
 router_gpsd_devices:
-  - /dev/ttyACM0
+  - /dev/gps-ublox7
 
 wireguard_remote_access:
   interface: wg_ra
