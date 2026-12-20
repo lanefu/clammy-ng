@@ -23,15 +23,37 @@ the cpufrequtils service is not installed. Keep this profile host-specific.
 
 ## Tuning inventory
 
-| Area | Current evidence | Persistence direction | Open work |
-| --- | --- | --- | --- |
-| CPU governor curve | `ondemand`; curve values above match the script | Collection oneshot role; clammy-ng values | Role is manually reviewed; coordinate before applying or starting the unit |
-| Bond | NetPlan declares bond0 as 802.3ad, fast LACP, 500 ms MII monitor, `layer2` hash; live snapshot reports 2 Gbps | Keep in NetPlan | Existing choice is intentional; no performance-script change needed |
-| WAN qdisc and TCP | WAN currently reports `fq_codel`; previous review saw BBR; script sets WAN qdisc and tx queue length | BBR through sysctl; qdisc/queue need a device-aware runtime method | Capture exact live state and assess behavior under bufferbloat and WireGuard tests |
-| NIC features and rings | Script disables TSO/GSO/GRO and requests WAN RX/TX rings 1024 | Device-aware startup unit after link discovery | Read back actual values; determine support and rollback per interface |
-| NIC coalescing | Script sets 250 usec and later overwrites WAN to 30 usec; prior review observed RX 249/TX 5000 | Device-aware startup unit only after measured target is agreed | Resolve contradictory script and driver limits before encoding |
-| IRQ affinity | Script pins IRQs by matching interface text in `/proc/interrupts`; irqbalance was enabled but inactive | Dedicated device-aware startup unit if benchmarks support it | Use stable device/IRQ matching, verify masks after boot, and account for irqbalance startup |
-| Firewall flow offload | Existing `/etc/foomuuri/offload.nft` is active; offload rules can bypass later forwarding evaluation | Separate opt-in Foomuuri hook | Bring under Git and validate policy behavior and rollback independently |
+The live values below were read from clammy-ng on 2026-12-20 after the CPU
+policy apply. They are the current measured baseline, not proposed replacements.
+
+| Device/scope | Live baseline | Evidence and implication |
+| --- | --- | --- |
+| WAN `wan` | `st_gmac`; 8 Tx/Rx queues; TSO/GSO/GRO off; RX/TX rings 1024/1024; RX/TX coalescing 249/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. Script's 250 usec then 30 usec writes do not match the current TX value; determine supported behavior before changing. |
+| LAN member `lan1` | PCI `0000:01:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 86 pinned to CPU2 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
+| LAN member `lan2` | PCI `0001:11:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 101 pinned to CPU1 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
+| Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
+| Host TCP | Congestion control `bbr` | This is host-wide TCP behavior, not a WAN-only knob. |
+
+Current scope for Ansible design:
+
+- Keep WAN-only qdisc, queue length, ring, and supported coalescing settings in
+  a WAN profile.
+- Keep `lan1` and `lan2` offload and IRQ settings per physical bond member.
+  Their current rings are already at the driver maximum, and they do not report
+  coalescing controls.
+- Keep `bond0` LACP and hash configuration in NetPlan. Keep BBR in the
+  host-wide TCP settings.
+- Do not change the current baseline until a candidate shows a measurable
+  benefit under its relevant workload and a rollback value is recorded.
+
+The optimizer script applies 250 usec coalescing to WAN/LAN, then sets WAN to
+30 usec. Current WAN readback is RX 249/TX 5000 usec, while the LAN devices did
+not report coalescing controls. Do not encode a common coalescing value for all
+three interfaces.
+
+Foomuuri flow offload stays a later, separate stage. Existing
+`/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
+forwarding-rule evaluation.
 
 These are candidate paths, not a declaration that every script command should
 be retained. Benchmark each group against a captured baseline before selecting
