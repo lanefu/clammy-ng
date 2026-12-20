@@ -1,0 +1,50 @@
+# Clammy-ng Console
+
+The optional read-only console runs under the dedicated `clammy-console`
+system account. It reads `/sys/class/net` interface counters and dnsmasq lease
+rows from `/var/lib/misc/dnsmasq.leases`; it does not write router or network
+configuration. The lease file is world-readable on the router. Interface
+history and the last-good lease sample stay in RAM. The collector exposes a
+group-restricted Unix socket at `/run/clammy-ng-console/collector.sock`, owned
+by `clammy-console:lane` with mode `0660`.
+
+Interface counters are sampled every five seconds and DHCP leases every
+fifteen seconds, independent of viewer requests. Client reads and writes have
+deadlines and an eight-client cap. TUI socket I/O runs on a background worker,
+so a delayed collector does not block input or rendering.
+
+Build ARM64 static binaries from the app repo using Docker:
+
+```sh
+docker build --platform linux/arm64 -t clammy-ng-console-dev-arm64 .
+docker run --rm --platform linux/arm64 \
+  -v "$PWD:/workspace" -w /workspace clammy-ng-console-dev-arm64 \
+  cargo build --workspace --release --locked
+```
+
+Install only the console components on the home router:
+
+```sh
+ansible-playbook -b playbooks/clammy_console.yml --limit clammy-ng \
+  --tags clammy-console \
+  -e clammy_console_artifact_dir=/Users/lane/GIT/EMPIRE/projects/clammy-ng-console/target/release
+```
+
+Start the interface over SSH:
+
+```sh
+ssh -t clammy-ng /usr/local/bin/console-tui
+```
+
+Use `1`–`7` or click the navigation tabs. Screen 2 shows traffic; screen 3
+shows current DHCP leases. Press `/` to search hostname, IP, MAC/client ID, or
+IPv4 CIDR; use arrows, mouse wheel, and row clicks to move through results.
+The lease column distinguishes expired, finite, and infinite validity. The
+TUI does not infer device presence from a DHCP lease. Press `q` to quit.
+
+To roll back the optional install:
+
+```sh
+ansible-playbook -b playbooks/clammy_console.yml --limit clammy-ng \
+  --tags clammy-console -e clammy_console_state=absent
+```

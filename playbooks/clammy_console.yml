@@ -1,0 +1,242 @@
+---
+- name: Install or remove Clammy-ng Console
+  hosts: clammy-ng
+  become: true
+  gather_facts: true
+
+  vars:
+    clammy_console_state: present
+    clammy_console_artifact_dir: ""
+    clammy_console_user: clammy-console
+    clammy_console_access_group: lane
+    clammy_console_restart: false
+
+  tasks:
+    - name: Validate requested console state
+      ansible.builtin.assert:
+        that:
+          - clammy_console_state in ['present', 'absent']
+        fail_msg: "clammy_console_state must be present or absent"
+      tags: [clammy-console]
+
+    - name: Require an ARM64 router for the ARM64 release artifact
+      ansible.builtin.assert:
+        that:
+          - ansible_architecture in ['aarch64', 'arm64']
+        fail_msg: "Clammy-ng Console release artifact is built for ARM64; router reports {{ ansible_architecture }}"
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Confirm the TUI access group exists
+      ansible.builtin.getent:
+        database: group
+        key: "{{ clammy_console_access_group }}"
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Create the dedicated collector service account
+      ansible.builtin.user:
+        name: "{{ clammy_console_user }}"
+        group: "{{ clammy_console_access_group }}"
+        system: true
+        create_home: false
+        home: /nonexistent
+        shell: /usr/sbin/nologin
+        state: present
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Check local release artifacts
+      ansible.builtin.stat:
+        path: "{{ clammy_console_artifact_dir }}/{{ item }}"
+      loop:
+        - console-collector
+        - console-tui
+      delegate_to: localhost
+      become: false
+      register: clammy_console_artifacts
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Require both release artifacts
+      ansible.builtin.assert:
+        that:
+          - clammy_console_artifact_dir | length > 0
+          - clammy_console_artifacts.results | length == 2
+          - clammy_console_artifacts.results | map(attribute='stat.exists') | min
+        fail_msg: "Build the ARM64 release and set clammy_console_artifact_dir to its target/release directory"
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Install collector binary
+      ansible.builtin.copy:
+        src: "{{ clammy_console_artifact_dir }}/console-collector"
+        dest: /usr/local/bin/console-collector
+        owner: root
+        group: root
+        mode: "0755"
+      when: clammy_console_state == 'present'
+      notify: Restart collector
+      tags: [clammy-console]
+
+    - name: Install terminal UI binary
+      ansible.builtin.copy:
+        src: "{{ clammy_console_artifact_dir }}/console-tui"
+        dest: /usr/local/bin/console-tui
+        owner: root
+        group: root
+        mode: "0755"
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Install collector systemd service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/clammy-ng-console.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Clammy-ng Console read-only interface collector
+          After=local-fs.target
+
+          [Service]
+          Type=simple
+          User={{ clammy_console_user }}
+          Group={{ clammy_console_access_group }}
+          RuntimeDirectory=clammy-ng-console
+          RuntimeDirectoryGroup={{ clammy_console_access_group }}
+          RuntimeDirectoryMode=0750
+          UMask=0007
+          ExecStart=/usr/local/bin/console-collector /run/clammy-ng-console/collector.sock
+          Restart=on-failure
+          RestartSec=2s
+          NoNewPrivileges=true
+          PrivateTmp=true
+          ProtectSystem=strict
+          ProtectHome=true
+          ProtectKernelTunables=true
+          ProtectKernelModules=true
+          ProtectControlGroups=true
+          RestrictAddressFamilies=AF_UNIX
+          LockPersonality=true
+
+          [Install]
+          WantedBy=multi-user.target
+      when: clammy_console_state == 'present'
+      notify: Restart collector
+      tags: [clammy-console]
+
+    - name: Enable and start the collector
+      ansible.builtin.systemd:
+        name: clammy-ng-console.service
+        daemon_reload: true
+        enabled: true
+        state: started
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Restart collector when explicitly requested
+      ansible.builtin.systemd:
+        name: clammy-ng-console.service
+        daemon_reload: true
+        enabled: true
+        state: restarted
+      when:
+        - clammy_console_state == 'present'
+        - clammy_console_restart | bool
+        - not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Apply collector binary and service updates before verification
+      ansible.builtin.meta: flush_handlers
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Wait for collector socket
+      ansible.builtin.wait_for:
+        path: /run/clammy-ng-console/collector.sock
+        state: present
+        timeout: 15
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Read collector socket ownership and mode
+      ansible.builtin.stat:
+        path: /run/clammy-ng-console/collector.sock
+      register: clammy_console_socket
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Verify collector socket is available to the TUI group only
+      ansible.builtin.assert:
+        that:
+          - clammy_console_socket.stat.pw_name == clammy_console_user
+          - clammy_console_socket.stat.gr_name == clammy_console_access_group
+          - clammy_console_socket.stat.mode == '0660'
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Read collector service account
+      ansible.builtin.command:
+        argv: [systemctl, show, --property=User, --value, clammy-ng-console.service]
+      register: clammy_console_service_user
+      changed_when: false
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Verify collector uses the dedicated service account
+      ansible.builtin.assert:
+        that:
+          - clammy_console_service_user.stdout == clammy_console_user
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Read collector service status
+      ansible.builtin.command:
+        argv: [systemctl, is-active, clammy-ng-console.service]
+      register: clammy_console_service_status
+      changed_when: false
+      failed_when: clammy_console_service_status.stdout != 'active'
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Stop and disable the collector for rollback
+      ansible.builtin.systemd:
+        name: clammy-ng-console.service
+        enabled: false
+        state: stopped
+      when: clammy_console_state == 'absent'
+      tags: [clammy-console]
+
+    - name: Remove collector service and binaries for rollback
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/clammy-ng-console.service
+        - /usr/local/bin/console-collector
+        - /usr/local/bin/console-tui
+      when: clammy_console_state == 'absent'
+      notify: Reload systemd
+      tags: [clammy-console]
+
+    - name: Remove dedicated collector service account for rollback
+      ansible.builtin.user:
+        name: "{{ clammy_console_user }}"
+        state: absent
+        remove: true
+      when: clammy_console_state == 'absent'
+      tags: [clammy-console]
+
+  handlers:
+    - name: Restart collector
+      ansible.builtin.systemd:
+        name: clammy-ng-console.service
+        daemon_reload: true
+        enabled: true
+        state: restarted
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
