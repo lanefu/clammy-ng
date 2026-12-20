@@ -47,9 +47,11 @@ Current scope for Ansible design:
   benefit under its relevant workload and a rollback value is recorded.
 
 The optimizer script applies 250 usec coalescing to WAN/LAN, then sets WAN to
-30 usec. Current WAN readback is RX 249/TX 5000 usec, while the LAN devices did
-not report coalescing controls. Do not encode a common coalescing value for all
-three interfaces.
+30 usec. A live WAN TX comparison at 1000 usec did not show a repeatable
+latency benefit, so the temporary value was restored to 5000 usec. Current WAN
+readback is RX 249/TX 5000 usec, while the LAN devices did not report
+coalescing controls. Do not encode a common coalescing value for all three
+interfaces.
 
 Foomuuri flow offload stays a later, separate stage. Existing
 `/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
@@ -145,9 +147,32 @@ These are candidate paths, not a declaration that every script command should
 be retained. Benchmark each group against a captured baseline before selecting
 its desired values.
 
+### WAN TX coalescing check
+
+On 2026-12-20, a temporary TX coalescing A/B was run from clammy-ng to Hugh's
+public IPv4 address over `wan`. Each valid run used one TCP stream capped at
+250 Mbps for 8 seconds, with 40 pings at 200 ms intervals in parallel. The
+baseline was 5000 usec; the candidate was 1000 usec. The baseline averages were
+5.97, 6.13, and 6.52 ms, with loss of 0%, 2.5%, and 2.5%. At 1000 usec, the
+averages were 6.394, 6.035, and 6.184 ms, with loss of 2.5%, 0%, and 0%.
+Throughput reached the cap in all runs. TCP retransmissions varied widely in
+both groups (640–1417 at baseline and 762–1421 at 1000 usec). RX missed and
+error counters stayed at zero, and the driver's cumulative RX FIFO overflow
+counter did not increase during the candidate runs.
+
+The small average RTT and loss differences are within this single endpoint's
+observed run-to-run variation; they do not support a tuning change. TX
+coalescing was restored to 5000 usec and read back live. Nothing was persisted
+to Ansible. Hugh's temporary iperf3 listener was stopped and port 5201 was
+verified closed. Repeat at another time and against an independent existing
+endpoint before drawing a stronger conclusion. The comparison was capped and
+does not establish behavior at gigabit saturation.
+
 ## Deployment boundary
 
-Installing or enabling the unit is a configuration deployment and must be
-coordinated with the router maintainer. Do not start the unit or reboot the
-live router without a planned window and rollback. Until then, repository work
-is reviewed without applying it to the router.
+The CPU performance role was applied to clammy-ng with the CPU tag and its
+systemd oneshot succeeded; the live governor and tuned `ondemand` values were
+verified. Do not reboot the live router or run a broad playbook without
+coordination. Ephemeral NIC experiments must be read back and restored unless
+they show a repeatable improvement; persist a NIC change only after a reviewed
+Ansible implementation and relevant validation.
