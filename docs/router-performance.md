@@ -10,9 +10,10 @@ reference playbook remains unaffected.
 `lanefu.clammy.cpu_performance` installs and enables
 `cpu-performance.service`, a systemd oneshot unit that applies the selected
 governor to each cpufreq policy and then writes that governor's settings.
-Enabling the service does not start it as part of an Ansible run; the policy
-will be applied at boot. The script checks governor availability and the
-requested sysfs paths before writing settings.
+The role starts the unit during an Ansible run and enables it for boot. The
+oneshot returns to inactive on success, so later Ansible runs reapply the
+settings. The script checks governor availability and requested sysfs paths
+before writing settings.
 
 clammy-ng currently uses `ondemand` with `up_threshold=50`,
 `sampling_rate=20000`, `sampling_down_factor=10`, and `io_is_busy=1`. These

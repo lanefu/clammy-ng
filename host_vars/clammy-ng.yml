@@ -3,8 +3,8 @@ sysctl_base_extra_settings:
   "net.netfilter.nf_conntrack_udp_timeout": "60"
   "net.core.netdev_budget": "600"
 
-# Keep the measured router CPU curve in host inventory. The collection role
-# installs a boot-time unit; it does not switch the live governor during apply.
+# Keep the measured router CPU curve in host inventory. An Ansible apply
+# starts the oneshot to enforce it now and enables it for future boots.
 router_cpu_performance_enabled: true
 router_cpu_performance_governor: ondemand
 router_cpu_performance_governor_settings:
