@@ -359,7 +359,7 @@ foomuuri_raw_nft_files:
   - name: flowtable-forward.nft
     content: |
       # Managed by lanefu.clammy.foomuuri as a raw nftables drop-in.
-      # Software flowtable fast path; hardware flow offload is not enabled.
+      # Software flowtable fast path; hardware flowtable offload is not enabled.
       # This device set mirrors the current live rule; review bond/VLAN devices
       # in the router lab before pruning any entries.
       # Current flow-add runs before Foomuuri's zone dispatch and is global.
