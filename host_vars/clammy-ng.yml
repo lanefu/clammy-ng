@@ -352,6 +352,43 @@ foomuuri_zone_policy:
             - syncthing daddr 192.168.3.142 accept
             - jamulus daddr 192.168.3.156 accept
 
+# Foomuuri 0.27 supports raw nftables drop-ins. Keep flowtable and MSS rules in
+# host vars until native flowtable support is deliberately added for a newer
+# package. Preserve current flow eligibility until reviewed in the router lab.
+foomuuri_raw_nft_files:
+  - name: flowtable-forward.nft
+    content: |
+      # Managed by lanefu.clammy.foomuuri as a raw nftables drop-in.
+      # Software flowtable fast path; hardware flow offload is not enabled.
+      # This device set mirrors the current live rule; review bond/VLAN devices
+      # in the router lab before pruning any entries.
+      # Current flow-add runs before Foomuuri's zone dispatch and is global.
+      # Flowtable hits bypass later forward rules, counters, and logging.
+      flowtable f5s_ft {
+          hook ingress priority 0
+          devices = { wan, lan1, lan2, bond0, dmz, iot, ospf0, server, armbiantest, intranetot, test1 }
+      }
+
+      # Runs after conntrack and before Foomuuri's default forward priority 5.
+      chain fastpath_setup {
+          type filter hook forward priority 1; policy accept;
+
+          # Add established TCP and UDP connections to the software flowtable.
+          ct state established ip protocol { tcp, udp } counter flow add @f5s_ft
+      }
+  - name: mss-clamp.nft
+    content: |
+      # Managed by lanefu.clammy.foomuuri as a raw nftables drop-in.
+      # This is the current fixed 1452 clamp; its rationale and broad scope need
+      # review. tcp flags syn matches SYN and SYN-ACK advertisements.
+      chain forwarded_mss_clamp {
+          type filter hook forward priority 1; policy accept;
+
+          tcp flags syn tcp option maxseg size set 1452 counter
+      }
+  - name: offload.nft
+    state: absent
+
 foomuuri_macros:
   - "dhcpv6-client udp 546 ipv6"
   - "iperf3 tcp 5201"

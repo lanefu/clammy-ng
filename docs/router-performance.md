@@ -100,9 +100,30 @@ network service restart was used. The general `sysctl` tag was not applied as
 its check mode showed it would also change existing martian logging,
 conntrack, and `netdev_budget` values outside this profile.
 
-Foomuuri flow offload stays a later, separate stage. Existing
-`/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
-forwarding-rule evaluation.
+The live `/etc/foomuuri/offload.nft` contains an active software flowtable and
+a global TCP MSS clamp. The Foomuuri role now has a generic raw `.nft` drop-in
+renderer; clammy-ng declares the rules as host-var content. Before the first
+apply, archive the existing combined file manually outside
+`/etc/foomuuri`, for example:
+
+```bash
+sudo install -D -m 0600 /etc/foomuuri/offload.nft \
+  /var/backups/foomuuri/offload.nft.before-raw-drop-ins
+```
+
+The role then removes it and installs the two replacement drop-ins. This
+preserves compatibility with the installed package
+`0.27-2+deb13u1`; the native `foomuuri { flowtable ... }` option was added
+upstream in 0.33 and is not valid for the installed version. Flowtable hits
+bypass later Netfilter hooks. The current flow-add rule runs globally at
+forward priority 1, before Foomuuri's zone dispatch, so established eligible
+flows can skip later policy evaluation and counters. The candidate preserves
+that live behavior; it has not been applied to the router.
+
+Roadmap: when a newer Foomuuri package from Debian backports is deliberately
+adopted, add and verify role support for its native flowtable option while
+retaining compatibility with 0.27. Do not switch configuration syntax merely
+because the newer option exists upstream.
 
 ## Incremental review and measurements
 
