@@ -28,7 +28,7 @@ policy apply. They are the current measured baseline, not proposed replacements.
 
 | Device/scope | Live baseline | Evidence and implication |
 | --- | --- | --- |
-| WAN `wan` | `st_gmac`; 8 Tx/Rx queues; TSO/GSO/GRO off; RX/TX rings 1024/1024; RX/TX coalescing 249/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. Script's 250 usec then 30 usec writes do not match the current TX value; determine supported behavior before changing. |
+| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; coalescing RX/TX 249/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. Script's coalescing writes do not match current TX; determine supported behavior before changing. |
 | LAN member `lan1` | PCI `0000:01:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 86 pinned to CPU2 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | LAN member `lan2` | PCI `0001:11:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 101 pinned to CPU1 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
@@ -66,6 +66,14 @@ recommends changing one variable only when repeatable measurements support it:
   250 usec, one step per run. Each reduction can lower moderation delay but
   costs more interrupt and softirq work on the A55 CPUs. Do not jump to 30
   usec. Consider a smaller TX ring only if tests show a queueing problem.
+- **WAN queues:** despite `ip link` reporting 8 Tx/Rx queue slots, read-only
+  `ethtool -l` reports one RX and one TX channel, `ethtool -x` shows one RX
+  ring, and sysfs exposes only `rx-0` and `tx-0`. Receive hashing is fixed off.
+  Do not distribute IRQs or add XPS based on the 8-slot report. Keep RPS off
+  (`rx-0/rps_cpus=0`) unless counters show the single RX/softirq path saturating
+  CPU3 while another core has headroom. RPS would move only later software
+  processing and adds cross-core overhead; it does not create hardware queues
+  or move IRQ/NAPI work.
 - **LAN members:** keep the 256/256 rings, offload state, and CPU2/CPU1 IRQ
   split while results remain good. The live RTL8125 devices did not report
   coalescing controls, so do not try to tune them. If LAN workloads prove CPU
@@ -90,6 +98,38 @@ counters, and per-member byte counters. Change one setting per run and revert
 if the gain is within run-to-run noise or CPU cost and drops worsen. Use
 `mpstat` only if it is already installed; the `/proc` counters can provide the
 core/softirq evidence without adding a permanent package to the router.
+
+## Initial Hugh path check
+
+Hugh can serve as the remote iperf endpoint. It has `iperf3` installed; its
+service was disabled and inactive, so a temporary `iperf3 -s` listener was
+started for the following short check and stopped afterward. No package or
+systemd service was installed or enabled.
+
+The public target `5.161.42.34` routes over WAN `wan`. The tunnel target
+`10.98.19.1` routes over `friendnet0` on clammy-ng; label it as that actual
+WireGuard path rather than `wg_ra`.
+
+On 2026-12-20, clammy-ng itself sent single-stream TCP tests capped at 100 and
+250 Mbps for 8 seconds in each direction over the public route. Both rates
+were reached. Concurrent ping showed 1.1% loss, average RTT 7.1 ms, and maximum
+RTT 26.3 ms. An unloaded 30-packet public ping then showed no loss and 6.3 ms
+average RTT. The tunnel path was checked at 100 Mbps in both directions; both
+rates were reached and concurrent ping showed no loss, 8.1 ms average RTT, and
+14.8 ms maximum RTT. The forward TCP samples reported retransmits (341/499 on
+the public route at 100/250 Mbps, 455 on the tunnel at 100 Mbps); reverse
+samples reported none.
+
+This is only an initial path smoke check from the router host. It does not
+exercise forwarding from a LAN client or LACP member distribution. The
+single-run loss/RTT and retransmit observations are not enough to justify a
+WAN tuning change. Collect repeated baselines, including a wired client for
+forwarded WAN and bond traffic, before any A/B.
+
+The kernel's 8/8 logical queue report is not a reason to tune eight WAN queues:
+read-only Astra review confirmed that the current driver exposes one hardware
+RX/TX channel, one RX ring, and `rx-0`/`tx-0` only. Keep XPS off and RPS off
+unless later CPU/softirq counters justify a reversible one-core RPS trial.
 
 These are candidate paths, not a declaration that every script command should
 be retained. Benchmark each group against a captured baseline before selecting
