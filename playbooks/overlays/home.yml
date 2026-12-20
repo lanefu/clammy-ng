@@ -52,6 +52,18 @@
         - performance
         - cpu
 
+    - name: Configure router IRQ affinity at startup
+      ansible.builtin.import_role:
+        name: lanefu.clammy.irq_affinity
+      vars:
+        irq_affinity_enabled: "{{ router_irq_affinity_enabled | default(false) | bool }}"
+        irq_affinity_devices: "{{ router_irq_affinity_devices | default({}) }}"
+      when: router_irq_affinity_enabled | default(false) | bool
+      tags:
+        - overlay
+        - performance
+        - irq-affinity
+
     - name: Configure GPSD router add-on
       ansible.builtin.import_tasks: gpsd.yml
       when: router_gpsd_enabled | default(false) | bool

@@ -28,7 +28,7 @@ policy apply. They are the current measured baseline, not proposed replacements.
 
 | Device/scope | Live baseline | Evidence and implication |
 | --- | --- | --- |
-| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; coalescing RX/TX 249/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. Script's coalescing writes do not match current TX; determine supported behavior before changing. |
+| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; current `ethtool -c` readback RX/TX 237/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. An earlier snapshot recorded RX 249; verify driver readback and persistence before encoding an RX value. |
 | LAN member `lan1` | PCI `0000:01:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 86 pinned to CPU2 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | LAN member `lan2` | PCI `0001:11:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 101 pinned to CPU1 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
@@ -46,12 +46,31 @@ Current scope for Ansible design:
 - Do not change the current baseline until a candidate shows a measurable
   benefit under its relevant workload and a rollback value is recorded.
 
-The optimizer script applies 250 usec coalescing to WAN/LAN, then sets WAN to
-30 usec. A live WAN TX comparison at 1000 usec did not show a repeatable
-latency benefit, so the temporary value was restored to 5000 usec. Current WAN
-readback is RX 249/TX 5000 usec, while the LAN devices did not report
-coalescing controls. Do not encode a common coalescing value for all three
-interfaces.
+The live script `/home/lane/tmp/optimize_by_gemini.sh` (last modified
+2026-05-17) applies the CPU governor settings, stops `irqbalance`, pins WAN and
+LAN IRQs, disables TSO/GSO/GRO on all three interfaces, attempts RX/TX
+coalescing at 250 usec, and then sets WAN RX/TX coalescing to 30 usec. It also
+sets the WAN rings to their current maximum, BBR, `fq_codel`, and txqueuelen
+1000. The script suppresses errors from several `ethtool` writes, so a
+successful exit is not proof that each requested value was accepted. The LAN
+devices do not expose coalescing controls.
+
+The WAN TX A/B at 1000 usec did not show a repeatable latency benefit, so TX
+was restored to 5000 usec. Current readback is RX 237/TX 5000 usec; an earlier
+snapshot recorded RX 249. Do not persist 30 usec or a shared WAN/LAN coalescing
+value based on the script. Reconcile RX readback separately before choosing a
+managed value.
+
+The CPU Ansible role intentionally manages only CPU policy. A separate opt-in
+`lanefu.clammy.irq_affinity` role now preserves the measured IRQ split: it
+matches IRQs by interface name, writes and verifies CPU lists, disables
+`irqbalance`, and installs `irq-affinity.service` for boot and future Ansible
+runs. The role was applied with the `irq-affinity` tag on 2026-12-20 without a
+reboot or network restart. The oneshot reported WAN IRQs 81/82 on CPU3, LAN
+IRQ 86 on CPU2, and LAN IRQ 101 on CPU1; the service result was successful.
+`irqbalance` is now disabled and inactive. Boot-time execution is configured
+and enabled but has not yet been observed across a reboot. No IRQ CPU
+placement was changed from the pre-apply state.
 
 Foomuuri flow offload stays a later, separate stage. Existing
 `/etc/foomuuri/offload.nft` is active, and offloaded flows can bypass later
@@ -187,6 +206,17 @@ TX coalescing was restored to 5000 usec, and Scarif's temporary iperf3
 listener was stopped and verified closed. The 1000-usec setting remains an
 unpromising candidate; any future test should repeat across time windows and
 include wired-client forwarded traffic before a persistent change is proposed.
+
+One forwarded-path A/B was also run from the workstation at
+`192.168.3.177`, which routed through `192.168.3.1` over Wi-Fi (`en0`). At a
+100 Mbps cap to Scarif, three 5000-usec runs delivered 73.2–82.7 Mbps; three
+1000-usec runs delivered 69.1–92.8 Mbps. All runs had zero ping loss, but
+gateway RTT averages varied from 3.34 to 4.83 ms and maxima reached 33.6 ms;
+Scarif RTT averages varied from 27.1 to 31.0 ms and maxima reached 47.8 ms.
+The Wi-Fi access path and this run-to-run spread make the comparison
+inconclusive. This confirms the forwarded path can be exercised, but a wired
+client is still needed for useful WAN/LACP tuning evidence. TX coalescing was
+restored to 5000 usec and Scarif's temporary iperf3 listener was stopped.
 
 ## Deployment boundary
 

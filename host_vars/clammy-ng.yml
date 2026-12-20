@@ -13,6 +13,14 @@ router_cpu_performance_governor_settings:
   sampling_down_factor: 10
   io_is_busy: 1
 
+# Preserve the measured single-queue IRQ split and prevent irqbalance from
+# moving these device IRQs after boot.
+router_irq_affinity_enabled: true
+router_irq_affinity_devices:
+  wan: "3"
+  lan1: "2"
+  lan2: "1"
+
 netplan_enabled: true
 netplan_apply: false
 netplan_packages:
