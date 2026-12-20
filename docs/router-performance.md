@@ -23,12 +23,13 @@ the cpufrequtils service is not installed. Keep this profile host-specific.
 
 ## Tuning inventory
 
-The live values below were read from clammy-ng on 2026-12-20 after the CPU
-policy apply. They are the current measured baseline, not proposed replacements.
+The live values below were read from clammy-ng on 2026-12-20 after the kernel
+reboot and performance service startup. They are the current measured baseline,
+not proposed replacements.
 
 | Device/scope | Live baseline | Evidence and implication |
 | --- | --- | --- |
-| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; latest `ethtool -c` readback RX/TX 233/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. RX readback varied between 233, 237, and 249 without an RX write in the recent A/B; resolve before encoding an RX value. |
+| WAN `wan` | `st_gmac`; `ip link` reports 8 Tx/Rx queue slots, but `ethtool -l` reports 1 RX/1 TX channel; only `rx-0` and `tx-0` exist; TSO/GSO/GRO off; rings 1024/1024; latest `ethtool -c` readback RX/TX 327/5000 usec; `fq_codel`; txqueuelen 1000; IRQs 81/82 pinned to CPU3 | Rings are at driver maximum. There are no eight independent hardware channels to distribute. RX readback varied between 233, 237, 249, and 327 usec across observations without an RX write; leave RX coalescing unmanaged. |
 | LAN member `lan1` | PCI `0000:01:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 86 pinned to CPU2 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | LAN member `lan2` | PCI `0001:11:00.0`; 1 Tx/Rx queue; TSO/GSO/GRO off; RX/TX rings 256/256; `pfifo_fast`; IRQ 101 pinned to CPU1 | Ring values are at driver maximum. `ethtool -c` did not report coalescing controls. |
 | Bond `bond0` | 802.3ad; fast LACP; 500 ms MII monitor; `layer2` hash; `noqueue`; offloads on | Leave bond configuration in NetPlan. Tune and verify physical members independently; preserve the intentional LACP/hash behavior. |
@@ -61,9 +62,10 @@ devices do not expose coalescing controls.
 
 The WAN TX A/B at 1000 usec did not show a repeatable latency benefit, so TX
 was restored to 5000 usec. RX readbacks of 233, 237, and 249 usec were observed
-at different times without an RX coalescing write during the tests. Do not
-persist 30 usec or a shared WAN/LAN coalescing value based on the script.
-Reconcile RX readback separately before choosing a managed value.
+at different times without an RX coalescing write during the tests; after the
+2026-12-20 kernel reboot RX read back as 327 usec, also without an RX write.
+Do not persist 30 usec or a shared WAN/LAN coalescing value based on the script.
+Leave RX unmanaged until the driver behavior is understood.
 
 The CPU Ansible role intentionally manages only CPU policy. A separate opt-in
 `lanefu.clammy.irq_affinity` role now preserves the measured IRQ split: it
@@ -72,14 +74,23 @@ matches IRQs by interface name, writes and verifies CPU lists, disables
 runs. The role was applied with the `irq-affinity` tag on 2026-12-20 without a
 reboot or network restart. The oneshot reported WAN IRQs 81/82 on CPU3, LAN
 IRQ 86 on CPU2, and LAN IRQ 101 on CPU1; the service result was successful.
-`irqbalance` is now disabled and inactive. Boot-time execution is configured
-and enabled but has not yet been observed across a reboot. No IRQ CPU
-placement was changed from the pre-apply state.
+`irqbalance` was disabled and inactive after the apply. No IRQ CPU placement
+was changed from the pre-apply state.
 
 The role is opt-in and leaves `irqbalance` untouched by default. clammy-ng
 explicitly sets `router_irq_affinity_disable_irqbalance: true` because it also
 opts into the measured pinning profile. Other hosts keep their normal
-irqbalance behavior unless they opt into both the role and this setting.
+irqbalance behavior unless they opt into both the role and this setting. After
+the 2026-12-20 kernel reboot, the service ran successfully and matched IRQs by
+interface name: WAN IRQs 81/82 on CPU3, LAN IRQ 86 on CPU2, and LAN IRQ 101 on
+CPU1. `irqbalance` remained disabled and inactive.
+
+The same reboot verified startup application for all three performance
+services on kernel `6.18.69-current-rockchip64`: `cpu-performance`,
+`irq-affinity`, and `network-tuning` each exited successfully. The ondemand
+settings, BBR, rings, offloads, WAN TX coalescing, `fq_codel`, and txqueuelen
+matched the managed profile afterward. WAN RX coalescing read back as 327 usec
+and remains unmanaged. WAN was routable and DNS checks succeeded after boot.
 
 The network tuning role and BBR overlay task were applied independently with
 their dedicated tags on 2026-12-20. The network service completed successfully;
@@ -261,9 +272,9 @@ separate, deliberately bounded experiment.
 
 ## Deployment boundary
 
-The CPU performance role was applied to clammy-ng with the CPU tag and its
-systemd oneshot succeeded; the live governor and tuned `ondemand` values were
-verified. Do not reboot the live router or run a broad playbook without
+The CPU, IRQ affinity, network tuning, and BBR settings have each been applied
+through their dedicated tags. The three boot oneshots were then verified after
+the coordinated 2026-12-20 kernel reboot. Do not run a broad playbook without
 coordination. Ephemeral NIC experiments must be read back and restored unless
 they show a repeatable improvement; persist a NIC change only after a reviewed
 Ansible implementation and relevant validation.
