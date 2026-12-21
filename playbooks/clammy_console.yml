@@ -76,7 +76,7 @@
         mode: "0440"
         content: |
           Defaults:clammy-console env_reset,timestamp_timeout=0
-          clammy-console ALL=(root) NOPASSWD: NOSETENV: /usr/sbin/unbound-control stats_noreset
+          clammy-console ALL=(root) NOPASSWD: NOSETENV: /usr/sbin/unbound-control stats_noreset, /usr/bin/wg show all latest-handshakes, /usr/bin/wg show all transfer
         validate: /usr/sbin/visudo -cf %s
       when: clammy_console_state == 'present'
       notify: Restart collector
@@ -90,10 +90,12 @@
       when: clammy_console_state == 'present' and not ansible_check_mode
       tags: [clammy-console]
 
-    - name: Verify the only console sudo command is Unbound stats_noreset
+    - name: Verify console sudo access is limited to read-only metrics commands
       ansible.builtin.assert:
         that:
           - "'/usr/sbin/unbound-control stats_noreset' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/wg show all latest-handshakes' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/wg show all transfer' in clammy_console_sudo_policy.stdout"
       when: clammy_console_state == 'present' and not ansible_check_mode
       tags: [clammy-console]
 

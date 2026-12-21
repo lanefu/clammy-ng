@@ -9,9 +9,12 @@ group-restricted Unix socket at `/run/clammy-ng-console/collector.sock`, owned
 by `clammy-console:lane` with mode `0660`.
 
 Unbound metrics are sampled independently every 15 seconds via the fixed
-`/usr/sbin/unbound-control stats_noreset` command. The account has one validated
-sudoers allowance for that command, with timestamp caching disabled and
-environment reset. The collector filters aggregate query, cache, timeout,
+`/usr/sbin/unbound-control stats_noreset` command. The account has a validated
+sudoers allowlist for that command plus fixed WireGuard status queries
+(`/usr/bin/wg show all latest-handshakes` and `/usr/bin/wg show all transfer`),
+with timestamp caching disabled and environment reset. WireGuard outputs are
+parsed into peer ordinals; public keys are not retained or exposed. The
+collector filters aggregate query, cache, timeout,
 recursion-time, and request-list metrics; the command has a three-second
 deadline. `IPAddressDeny=any` plus `IPAddressAllow=localhost` limits the
 service to loopback, and `RestrictAddressFamilies` permits Unix, IP, and
