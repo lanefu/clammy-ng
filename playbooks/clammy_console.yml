@@ -68,6 +68,35 @@
       when: clammy_console_state == 'present'
       tags: [clammy-console]
 
+    - name: Allow only read-only Unbound statistics to the collector account
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/clammy-ng-console
+        owner: root
+        group: root
+        mode: "0440"
+        content: |
+          Defaults:clammy-console env_reset,timestamp_timeout=0
+          clammy-console ALL=(root) NOPASSWD: NOSETENV: /usr/sbin/unbound-control stats_noreset
+        validate: /usr/sbin/visudo -cf %s
+      when: clammy_console_state == 'present'
+      notify: Restart collector
+      tags: [clammy-console]
+
+    - name: Inspect the collector account sudo policy
+      ansible.builtin.command:
+        argv: [/usr/bin/sudo, -l, -U, "{{ clammy_console_user }}"]
+      register: clammy_console_sudo_policy
+      changed_when: false
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
+    - name: Verify the only console sudo command is Unbound stats_noreset
+      ansible.builtin.assert:
+        that:
+          - "'/usr/sbin/unbound-control stats_noreset' in clammy_console_sudo_policy.stdout"
+      when: clammy_console_state == 'present' and not ansible_check_mode
+      tags: [clammy-console]
+
     - name: Install collector binary
       ansible.builtin.copy:
         src: "{{ clammy_console_artifact_dir }}/console-collector"
@@ -97,7 +126,7 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=Clammy-ng Console read-only interface collector
+          Description=Clammy-ng Console read-only router collector
           After=local-fs.target
 
           [Service]
@@ -111,14 +140,16 @@
           ExecStart=/usr/local/bin/console-collector /run/clammy-ng-console/collector.sock
           Restart=on-failure
           RestartSec=2s
-          NoNewPrivileges=true
+          NoNewPrivileges=false
           PrivateTmp=true
           ProtectSystem=strict
           ProtectHome=true
           ProtectKernelTunables=true
           ProtectKernelModules=true
           ProtectControlGroups=true
-          RestrictAddressFamilies=AF_UNIX
+          RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+          IPAddressDeny=any
+          IPAddressAllow=localhost
           LockPersonality=true
 
           [Install]
@@ -215,6 +246,7 @@
         state: absent
       loop:
         - /etc/systemd/system/clammy-ng-console.service
+        - /etc/sudoers.d/clammy-ng-console
         - /usr/local/bin/console-collector
         - /usr/local/bin/console-tui
       when: clammy_console_state == 'absent'
