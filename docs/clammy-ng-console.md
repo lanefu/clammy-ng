@@ -14,8 +14,9 @@ sudoers allowance for that command, with timestamp caching disabled and
 environment reset. The collector filters aggregate query, cache, timeout,
 recursion-time, and request-list metrics; the command has a three-second
 deadline. `IPAddressDeny=any` plus `IPAddressAllow=localhost` limits the
-service to loopback, and `RestrictAddressFamilies` permits Unix and IP sockets
-for the local collector and Unbound control socket. `NoNewPrivileges=false`
+service to loopback, and `RestrictAddressFamilies` permits Unix, IP, and
+netlink sockets for the local collector, Unbound control socket, and read-only
+kernel neighbor query. `NoNewPrivileges=false`
 allows the narrowly scoped setuid sudo path; the command itself cannot modify
 Unbound configuration. The TUI labels counter-derived rates and interval cache
 hit percentage separately from all-time averages. Failed reads retain
@@ -56,6 +57,10 @@ IPv4 CIDR; use arrows, mouse wheel, and row clicks to move through results.
 The lease column distinguishes expired, finite, and infinite validity. The
 TUI does not infer device presence from a DHCP lease. Press `q` to quit.
 
+Press `v` on Screen 3 to switch between DHCP leases and the passive IPv6
+neighbor list. It joins observed IPv6 addresses to dnsmasq hostnames by MAC,
+shows the dynamic link and NDP state, and omits entries marked as routers.
+Link-local addresses are omitted by default.
 Screen 5 shows Unbound telemetry; Chrony remains pending. The Overview avoids
 repeating WAN as another interface row and summarizes interface, DHCP, and
 Unbound source states.
