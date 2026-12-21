@@ -3,6 +3,10 @@ sysctl_base_extra_settings:
   "net.netfilter.nf_conntrack_udp_timeout": "60"
   "net.core.netdev_budget": "600"
 
+# Persist the already-confirmed host TCP congestion control independently of
+# the general sysctl role, which also manages unrelated router defaults.
+router_tcp_congestion_control: bbr
+
 # Keep the measured router CPU curve in host inventory. An Ansible apply
 # starts the oneshot to enforce it now and enables it for future boots.
 router_cpu_performance_enabled: true
@@ -12,6 +16,32 @@ router_cpu_performance_governor_settings:
   sampling_rate: 20000
   sampling_down_factor: 10
   io_is_busy: 1
+
+# Preserve the measured single-queue IRQ split and prevent irqbalance from
+# moving these device IRQs after boot.
+router_irq_affinity_enabled: true
+router_irq_affinity_devices:
+  wan: "3"
+  lan1: "2"
+  lan2: "1"
+router_irq_affinity_disable_irqbalance: true
+
+# Preserve the confirmed WAN and LAN-member settings without applying the
+# unproven 30 usec coalescing value from the old manual script.
+router_network_tuning_enabled: true
+router_network_tuning_interfaces:
+  wan:
+    rings: { rx: 1024, tx: 1024 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
+    coalesce: { tx_usecs: 5000 }
+    qdisc: fq_codel
+    txqueuelen: 1000
+  lan1:
+    rings: { rx: 256, tx: 256 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
+  lan2:
+    rings: { rx: 256, tx: 256 }
+    offloads: { tso: "off", gso: "off", gro: "off" }
 
 netplan_enabled: true
 netplan_apply: false
@@ -321,6 +351,43 @@ foomuuri_zone_policy:
             - plex daddr 192.168.3.142 accept
             - syncthing daddr 192.168.3.142 accept
             - jamulus daddr 192.168.3.156 accept
+
+# Foomuuri 0.27 supports raw nftables drop-ins. Keep flowtable and MSS rules in
+# host vars until native flowtable support is deliberately added for a newer
+# package. Preserve current flow eligibility until reviewed in the router lab.
+foomuuri_raw_nft_files:
+  - name: flowtable-forward.nft
+    content: |
+      # Managed by lanefu.clammy.foomuuri as a raw nftables drop-in.
+      # Software flowtable fast path; hardware flowtable offload is not enabled.
+      # This device set mirrors the current live rule; review bond/VLAN devices
+      # in the router lab before pruning any entries.
+      # Current flow-add runs before Foomuuri's zone dispatch and is global.
+      # Flowtable hits bypass later forward rules, counters, and logging.
+      flowtable f5s_ft {
+          hook ingress priority 0
+          devices = { wan, lan1, lan2, bond0, dmz, iot, ospf0, server, armbiantest, intranetot, test1 }
+      }
+
+      # Runs after conntrack and before Foomuuri's default forward priority 5.
+      chain fastpath_setup {
+          type filter hook forward priority 1; policy accept;
+
+          # Add established TCP and UDP connections to the software flowtable.
+          ct state established ip protocol { tcp, udp } counter flow add @f5s_ft
+      }
+  - name: mss-clamp.nft
+    content: |
+      # Managed by lanefu.clammy.foomuuri as a raw nftables drop-in.
+      # This is the current fixed 1452 clamp; its rationale and broad scope need
+      # review. tcp flags syn matches SYN and SYN-ACK advertisements.
+      chain forwarded_mss_clamp {
+          type filter hook forward priority 1; policy accept;
+
+          tcp flags syn tcp option maxseg size set 1452 counter
+      }
+  - name: offload.nft
+    state: absent
 
 foomuuri_macros:
   - "dhcpv6-client udp 546 ipv6"

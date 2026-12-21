@@ -11,9 +11,9 @@ wan_addresses="$(ip -6 -o address show dev "$wan_interface" scope global 2>/dev/
 downstream_addresses="$(ip -6 -o address show dev "$downstream_interface" scope global 2>/dev/null || true)"
 
 if [[ "$default_route" == *"proto ra"* ]]; then
-  printf 'RA OK: %s\n' "$default_route"
+  printf 'WAN RA/default route OK: %s\n' "$default_route"
 else
-  printf 'RA missing: no IPv6 default route learned on %s\n' "$wan_interface"
+  printf 'WAN RA missing: no IPv6 default route learned on %s\n' "$wan_interface"
 fi
 
 if [[ -n "$downstream_addresses" ]]; then

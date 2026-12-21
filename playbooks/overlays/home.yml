@@ -52,6 +52,46 @@
         - performance
         - cpu
 
+    - name: Configure router IRQ affinity at startup
+      ansible.builtin.import_role:
+        name: lanefu.clammy.irq_affinity
+      vars:
+        irq_affinity_enabled: "{{ router_irq_affinity_enabled | default(false) | bool }}"
+        irq_affinity_devices: "{{ router_irq_affinity_devices | default({}) }}"
+        irq_affinity_disable_irqbalance: "{{ router_irq_affinity_disable_irqbalance | default(false) | bool }}"
+      when: router_irq_affinity_enabled | default(false) | bool
+      tags:
+        - overlay
+        - performance
+        - irq-affinity
+
+    - name: Configure per-interface router network tuning
+      ansible.builtin.import_role:
+        name: lanefu.clammy.network_tuning
+      vars:
+        network_tuning_enabled: "{{ router_network_tuning_enabled | default(false) | bool }}"
+        network_tuning_interfaces: "{{ router_network_tuning_interfaces | default({}) }}"
+      when: router_network_tuning_enabled | default(false) | bool
+      tags:
+        - overlay
+        - performance
+        - network-tuning
+
+    - name: Preserve router TCP congestion control
+      ansible.posix.sysctl:
+        name: net.ipv4.tcp_congestion_control
+        value: "{{ router_tcp_congestion_control }}"
+        sysctl_file: /etc/sysctl.d/90-router-tcp-performance.conf
+        sysctl_set: true
+        state: present
+        reload: true
+      become: true
+      when: router_tcp_congestion_control is defined
+      tags:
+        - overlay
+        - performance
+        - tcp-performance
+
     - name: Configure GPSD router add-on
       ansible.builtin.import_tasks: gpsd.yml
       when: router_gpsd_enabled | default(false) | bool

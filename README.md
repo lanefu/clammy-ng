@@ -94,6 +94,9 @@ ansible-galaxy install -r requirements-clammy-ng.yml
 - components should be a le carte so users can choose what they need.
 - only roles in calling playbook ex: full.yml
 - all config driven by host_vars or group_vars
+- consider an optional `networkd-dispatcher` capability for managed, event-driven
+  network hooks; define its handler lifecycle and state semantics before using
+  it for service readiness such as DHCPv6 prefix delegation
 
 ### tool selection
 

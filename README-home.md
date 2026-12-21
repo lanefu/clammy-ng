@@ -57,9 +57,11 @@ The working WAN recipe on this line is:
 - request DHCPv6 prefix delegation with a `/56` hint
 - assign delegated subnet ID `1` to `bond0` and advertise that `/64` with SLAAC
 
-Use `empirectl router ipv6-status` for a concise RA, delegated-prefix,
-forwarding, and reachability summary. A link-local IPv6 gateway learned from
-the Verizon router advertisement is expected.
+Use `empirectl router ipv6-status` for a concise WAN default-route RA,
+delegated-prefix, forwarding, and reachability summary. Its RA line confirms
+the upstream default route only; it does not verify that clients receive
+downstream advertisements. A link-local IPv6 gateway learned from the Verizon
+router advertisement is expected.
 
 Operational lessons learned:
 
@@ -71,6 +73,50 @@ Operational lessons learned:
   7200-second preferred/valid lifetime.
 - `traceroute6` can show only `*` hops even when the router is forwarding IPv6 correctly, so treat that as a hint, not proof of failure.
 - confirm health with `networkctl status wan`, `ip -6 route show`, and a packet capture on `wan` before assuming the firewall is blocking traffic.
+
+### Downstream RA startup recovery (2026-12-20)
+
+After the router moved from kernel `6.18.66` to `6.18.69`, systemd-networkd
+`257.13-1~deb13u1` received the Verizon `/56`, assigned the delegated `/64` to
+`bond0`, and retained IPv6 reachability from the router. The Mac and phone on
+the `bond0` user network had only link-local IPv6 and no usable downstream
+default route. A packet capture saw the phone's Router Solicitations arrive on
+`bond0`, but no Router Advertisement reply.
+
+The `50-verizon-dhcpv6-pd.conf` drop-in was present and loaded with
+`IPv6SendRA=yes` and `Announce=yes`. Live Foomuuri rules accepted router
+solicitations on input and link-local router advertisements on output. The
+flowtable rules only handle forwarded TCP/UDP and were unrelated. The IPv6
+configuration is committed in `host_vars/clammy-ng.yml`; no current
+uncommitted change was found.
+
+Running the targeted command below caused networkd to emit RAs immediately on
+`bond0`. The RAs advertised `2600:4040:10b2:2901::/64`; the Mac then formed
+SLAAC addresses, installed the router's link-local default route, and passed
+an external IPv6 ping. The phone also began address discovery and its IPv6
+connectivity test passed. No Foomuuri reload or reboot was needed.
+
+```bash
+sudo networkctl reconfigure bond0
+```
+
+Treat this as the proven recovery if the symptom recurs. Do not substitute a
+Foomuuri reload: the firewall path is already permitting RS/RA. A similar open
+systemd report describes an 802.3ad bond not processing incoming RAs until
+reconfiguration, but that is not the same direction of failure and does not
+prove the cause here: https://github.com/systemd/systemd/issues/19627.
+
+No boot-time automation is installed. `networkd-dispatcher` is absent, and a
+generic `network-online.target` or `routable` trigger could run before DHCPv6
+prefix delegation finishes. If this repeats after a future reboot, capture RS
+and RA on `bond0`, record networkd logs and PD timing, then decide whether a
+one-shot trigger tied to the delegated address can be made reliable.
+
+DNS resolution was healthy during this incident: dnsmasq and Unbound both
+returned AAAA records, and dnsmasq answered a direct query to the router's
+global IPv6 address. Unbound listens on IPv4 loopback and dnsmasq forwards to
+it. The captured RA carried the delegated prefix but no RDNSS option; client
+DNS ordering warnings are separate from IPv6 forwarding and AAAA lookups.
 
 ### IPv6 plumbing
 
