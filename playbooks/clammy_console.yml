@@ -58,6 +58,30 @@
       when: clammy_console_state == 'present'
       tags: [clammy-console]
 
+    - name: Inspect local release artifact architecture and linkage
+      ansible.builtin.command:
+        argv: [file, -b, "{{ clammy_console_artifact_dir }}/{{ item }}"]
+      loop:
+        - console-collector
+        - console-tui
+      delegate_to: localhost
+      become: false
+      register: clammy_console_artifact_types
+      changed_when: false
+      check_mode: false
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
+    - name: Require static ARM64 release artifacts
+      ansible.builtin.assert:
+        that:
+          - "'ARM aarch64' in item.stdout"
+          - "'statically linked' in item.stdout"
+        fail_msg: "Clammy-ng Console artifacts must be static ARM64 binaries: {{ item.stdout }}"
+      loop: "{{ clammy_console_artifact_types.results }}"
+      when: clammy_console_state == 'present'
+      tags: [clammy-console]
+
     - name: Require both release artifacts
       ansible.builtin.assert:
         that:

@@ -37,7 +37,12 @@ Build ARM64 static binaries from the app repo using Docker:
 docker build --platform linux/arm64 -t clammy-ng-console-dev-arm64 .
 docker run --rm --platform linux/arm64 \
   -v "$PWD:/workspace" -w /workspace clammy-ng-console-dev-arm64 \
-  cargo build --workspace --release --locked
+  cargo rustc --release --locked -p console-collector \
+  --bin console-collector -- -C link-arg=-static
+docker run --rm --platform linux/arm64 \
+  -v "$PWD:/workspace" -w /workspace clammy-ng-console-dev-arm64 \
+  cargo rustc --release --locked -p console-tui \
+  --bin console-tui -- -C link-arg=-static
 ```
 
 Install only the console components on the home router:
