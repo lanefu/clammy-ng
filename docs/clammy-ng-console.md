@@ -50,7 +50,7 @@ Install only the console components on the home router:
 ```sh
 ansible-playbook -b playbooks/clammy_console.yml --limit clammy-ng \
   --tags clammy-console \
-  -e clammy_console_artifact_dir=/Users/lane/GIT/EMPIRE/projects/clammy-ng-console/target/release
+  -e clammy_console_artifact_dir=/Users/lane/GIT/EMPIRE/projects/clammy-ng-console/target/release-arm64
 ```
 
 Start the interface over SSH:
