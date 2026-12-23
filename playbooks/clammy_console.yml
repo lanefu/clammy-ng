@@ -92,7 +92,7 @@
       when: clammy_console_state == 'present'
       tags: [clammy-console]
 
-    - name: Allow only read-only Unbound statistics to the collector account
+    - name: Allow only read-only service and routing statistics to the collector account
       ansible.builtin.copy:
         dest: /etc/sudoers.d/clammy-ng-console
         owner: root
@@ -100,7 +100,7 @@
         mode: "0440"
         content: |
           Defaults:clammy-console env_reset,timestamp_timeout=0
-          clammy-console ALL=(root) NOPASSWD: NOSETENV: /usr/sbin/unbound-control stats_noreset, /usr/bin/wg show all latest-handshakes, /usr/bin/wg show all transfer
+          clammy-console ALL=(root) NOPASSWD: NOSETENV: /usr/sbin/unbound-control stats_noreset, /usr/bin/wg show all latest-handshakes, /usr/bin/wg show all transfer, /usr/bin/chronyc -n clients, /usr/bin/chronyc -n serverstats, /usr/bin/vtysh -c show bgp summary json, /usr/bin/vtysh -c show ip ospf json, /usr/bin/vtysh -c show ip ospf neighbor json
         validate: /usr/sbin/visudo -cf %s
       when: clammy_console_state == 'present'
       notify: Restart collector
@@ -120,6 +120,11 @@
           - "'/usr/sbin/unbound-control stats_noreset' in clammy_console_sudo_policy.stdout"
           - "'/usr/bin/wg show all latest-handshakes' in clammy_console_sudo_policy.stdout"
           - "'/usr/bin/wg show all transfer' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/chronyc -n clients' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/chronyc -n serverstats' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/vtysh -c show bgp summary json' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/vtysh -c show ip ospf json' in clammy_console_sudo_policy.stdout"
+          - "'/usr/bin/vtysh -c show ip ospf neighbor json' in clammy_console_sudo_policy.stdout"
       when: clammy_console_state == 'present' and not ansible_check_mode
       tags: [clammy-console]
 
